@@ -87,9 +87,6 @@ export function SiteFooter() {
               Copy-LP on Uniswap v4. Follow a manager whose own money is in the same position as yours, and never below
               the floor they promised.
             </p>
-            <span className="w-fit rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-[13px] text-highlight">
-              Built for the Uniswap Hook Incubator, UHI-11
-            </span>
           </div>
 
           <Column title="App">

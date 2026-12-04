@@ -305,7 +305,7 @@ const QUESTIONS = [
   },
   {
     q: "Is it audited? Is it live?",
-    a: "It's a testnet demo built for the Uniswap Hook Incubator (UHI-11), live on Unichain Sepolia and Base Sepolia. It has 80 tests, including fuzz and invariant tests, but no audit yet, so don't use real funds.",
+    a: "It's a testnet demo, live on Unichain Sepolia and Base Sepolia. It has 80 tests, including fuzz and invariant tests, but no audit yet, so don't use real funds.",
   },
 ] as const;
 
@@ -345,7 +345,7 @@ export function LandingView() {
       <section className="flex flex-col items-center gap-12 pt-14 pb-14 lg:flex-row lg:justify-between lg:gap-10 lg:pt-20">
         <Reveal className="flex max-w-[640px] flex-col gap-6">
           <span className="w-fit rounded-full border border-primary/45 bg-primary/12 px-3.5 py-1.5 text-[13.5px] text-highlight">
-            A Uniswap v4 hook · UHI-11
+            A Uniswap v4 hook
           </span>
           <h1 className="text-[40px] leading-[1.02] font-semibold tracking-[-0.02em] sm:text-[66px]">
             Copy the best LPs.

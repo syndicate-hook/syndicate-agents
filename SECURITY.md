@@ -2,7 +2,7 @@
 
 ## Status
 
-Syndicate Hook is a hackathon project (Uniswap Hook Incubator, Cohort 11), **deployed on testnets only** (Unichain Sepolia and Base Sepolia). **The contracts have not been audited.** Do not deploy them to mainnet or use them with real funds.
+Syndicate Hook is a hackathon project that started at the Uniswap Hook Incubator (UHI-11), **deployed on testnets only** (Unichain Sepolia and Base Sepolia). **The contracts have not been audited.** Do not deploy them to mainnet or use them with real funds.
 
 What has been done:
 

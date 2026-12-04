@@ -2,7 +2,9 @@
 
 ### Copy-LP on Uniswap v4, where the manager's own money is in the same position as yours.
 
-**[Live app](https://syndicate-hook.vercel.app)** · **[Litepaper (PDF)](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)** · Built for the Uniswap Hook Incubator, Cohort 11 (UHI-11)
+**[Live app](https://syndicate-hook.vercel.app)** · **[Litepaper (PDF)](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)**
+
+*Syndicate Hook started at the Uniswap Hook Incubator (UHI-11). This fork adds agent-managed Syndicates, built during ETHGlobal Agentic Markets.*
 
 > Live on Unichain Sepolia and Base Sepolia. Testnets only: the contracts are not audited.
 
@@ -477,7 +479,9 @@ cd frontend && pnpm install && pnpm dev    # http://localhost:3000 (set NEXT_PUB
 
 ```
 contracts/       everything on-chain: see contracts/README.md
-  src/           SyndicateRouter.sol, SyndicateOrderBook.sol, SyndicateHook.sol, libraries/
+  src/core/      SyndicateRouter.sol, SyndicateOrderBook.sol, SyndicateHook.sol
+  src/agent/     SyndicateAgentMandate.sol, SyndicateAgentFactory.sol (new: agent-managed Syndicates)
+  src/libraries/ PriceMath.sol, SyndicateTypes.sol
   script/        HelperConfig.s.sol, DeploySyndicate.s.sol, mocks/, config/uniswap-v4.json
   test/          unit/, integration/, fuzz/, invariant/, fork/, utils/
 frontend/        the app (Next.js): see frontend/README.md
@@ -485,6 +489,7 @@ indexer/         the event indexer (Ponder): see indexer/README.md
 docs/
   litepaper/           the litepaper's source and PDF build (the PDF is served by the app)
   DESIGN_PROBLEMS.md   every design problem (P1 to P30) and its solution, and how the design evolved
+  AGENTS_DESIGN.md     the agents feature (A1 to A9), built during ETHGlobal Agentic Markets
   PROJECT_IDEA.md      the hackathon context and the project's story
 ```
 

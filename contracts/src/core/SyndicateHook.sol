@@ -33,8 +33,8 @@ import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/type
 import {SwapParams, ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 
-import {Action, ExitReason, SyndicateHookData} from "./libraries/SyndicateTypes.sol";
-import {PriceMath} from "./libraries/PriceMath.sol";
+import {Action, ExitReason, SyndicateHookData} from "../libraries/SyndicateTypes.sol";
+import {PriceMath} from "../libraries/PriceMath.sol";
 
 error SyndicateHook__OnlyDeployer();
 error SyndicateHook__ZeroAddress();

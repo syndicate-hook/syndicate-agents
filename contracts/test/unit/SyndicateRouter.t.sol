@@ -6,7 +6,7 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 
-import {SyndicateHook} from "../../src/SyndicateHook.sol";
+import {SyndicateHook} from "../../src/core/SyndicateHook.sol";
 import {
     SyndicateRouter,
     SyndicateRouter__BelowMinimumJoin,
@@ -22,7 +22,7 @@ import {
     SyndicateRouter__SyndicateNotOpen,
     SyndicateRouter__WrongHook,
     SyndicateRouter__ZeroAddress
-} from "../../src/SyndicateRouter.sol";
+} from "../../src/core/SyndicateRouter.sol";
 import {ExitReason} from "../../src/libraries/SyndicateTypes.sol";
 import {UnitBase} from "../utils/UnitBase.sol";
 

@@ -5,9 +5,9 @@ import {console2} from "forge-std/console2.sol";
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 
-import {SyndicateHook} from "../../src/SyndicateHook.sol";
-import {SyndicateRouter} from "../../src/SyndicateRouter.sol";
-import {SyndicateOrderBook} from "../../src/SyndicateOrderBook.sol";
+import {SyndicateHook} from "../../src/core/SyndicateHook.sol";
+import {SyndicateRouter} from "../../src/core/SyndicateRouter.sol";
+import {SyndicateOrderBook} from "../../src/core/SyndicateOrderBook.sol";
 import {ExitReason} from "../../src/libraries/SyndicateTypes.sol";
 import {ScriptDeployedBase} from "../utils/ScriptDeployedBase.sol";
 import {SyndicateHandler} from "./handlers/SyndicateHandler.sol";

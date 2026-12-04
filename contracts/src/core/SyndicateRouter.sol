@@ -42,8 +42,8 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
 
 import {SyndicateHook} from "./SyndicateHook.sol";
-import {Action, SyndicateHookData} from "./libraries/SyndicateTypes.sol";
-import {PriceMath} from "./libraries/PriceMath.sol";
+import {Action, SyndicateHookData} from "../libraries/SyndicateTypes.sol";
+import {PriceMath} from "../libraries/PriceMath.sol";
 
 error SyndicateRouter__NotPoolManager();
 error SyndicateRouter__WrongHook();

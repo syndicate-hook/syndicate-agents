@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {SyndicateRouter} from "../../src/SyndicateRouter.sol";
-import {SyndicateOrderBook} from "../../src/SyndicateOrderBook.sol";
+import {SyndicateRouter} from "../../src/core/SyndicateRouter.sol";
+import {SyndicateOrderBook} from "../../src/core/SyndicateOrderBook.sol";
 import {ScriptDeployedBase} from "./ScriptDeployedBase.sol";
 
 /// @notice Standard Syndicate scenarios on a script-deployed system, shared by the integration, fuzz and fork suites.

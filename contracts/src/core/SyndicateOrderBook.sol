@@ -32,7 +32,7 @@ import {ReentrancyGuardTransient} from "@openzeppelin/contracts/utils/Reentrancy
 
 import {SyndicateHook} from "./SyndicateHook.sol";
 import {SyndicateRouter} from "./SyndicateRouter.sol";
-import {PriceMath} from "./libraries/PriceMath.sol";
+import {PriceMath} from "../libraries/PriceMath.sol";
 
 error SyndicateOrderBook__WrongHook();
 error SyndicateOrderBook__NativeCurrencyUnsupported();

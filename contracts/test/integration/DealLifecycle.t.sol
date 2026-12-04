@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {SyndicateHook} from "../../src/SyndicateHook.sol";
-import {SyndicateRouter} from "../../src/SyndicateRouter.sol";
+import {SyndicateHook} from "../../src/core/SyndicateHook.sol";
+import {SyndicateRouter} from "../../src/core/SyndicateRouter.sol";
 import {ExitReason} from "../../src/libraries/SyndicateTypes.sol";
 import {DealFlow} from "../utils/DealFlow.sol";
 

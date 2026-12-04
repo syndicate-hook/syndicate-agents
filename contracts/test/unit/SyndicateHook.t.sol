@@ -6,7 +6,7 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 
-import {SyndicateHook, SyndicateHook__RouterAlreadySet, SyndicateHook__ZeroAddress} from "../../src/SyndicateHook.sol";
+import {SyndicateHook, SyndicateHook__RouterAlreadySet, SyndicateHook__ZeroAddress} from "../../src/core/SyndicateHook.sol";
 import {ExitReason} from "../../src/libraries/SyndicateTypes.sol";
 import {UnitBase} from "../utils/UnitBase.sol";
 

@@ -12,9 +12,9 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
 
 import {MockERC20} from "../../../script/mocks/MockERC20.sol";
-import {SyndicateHook} from "../../../src/SyndicateHook.sol";
-import {SyndicateRouter} from "../../../src/SyndicateRouter.sol";
-import {SyndicateOrderBook} from "../../../src/SyndicateOrderBook.sol";
+import {SyndicateHook} from "../../../src/core/SyndicateHook.sol";
+import {SyndicateRouter} from "../../../src/core/SyndicateRouter.sol";
+import {SyndicateOrderBook} from "../../../src/core/SyndicateOrderBook.sol";
 import {PriceMath} from "../../../src/libraries/PriceMath.sol";
 
 /**

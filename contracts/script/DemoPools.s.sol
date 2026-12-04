@@ -37,7 +37,7 @@ import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmo
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {MockERC20} from "./mocks/MockERC20.sol";
-import {SyndicateHook} from "../src/SyndicateHook.sol";
+import {SyndicateHook} from "../src/core/SyndicateHook.sol";
 
 /**
  * @title DemoPools

@@ -4,7 +4,7 @@ pragma solidity 0.8.26;
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 
-import {SyndicateRouter, SyndicateRouter__CapacityReached} from "../../src/SyndicateRouter.sol";
+import {SyndicateRouter, SyndicateRouter__CapacityReached} from "../../src/core/SyndicateRouter.sol";
 import {
     SyndicateOrderBook,
     SyndicateOrderBook__InvalidParams,
@@ -15,7 +15,7 @@ import {
     SyndicateOrderBook__PoolLiquidityTooLow,
     SyndicateOrderBook__SkinBelowOrder,
     SyndicateOrderBook__WrongHook
-} from "../../src/SyndicateOrderBook.sol";
+} from "../../src/core/SyndicateOrderBook.sol";
 import {UnitBase} from "../utils/UnitBase.sol";
 
 /// @notice Order book unit tests: passive LP orders (P28) and filling them into a new Syndicate (P26, P29).

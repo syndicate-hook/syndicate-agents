@@ -38,9 +38,9 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 import {HelperConfig} from "./HelperConfig.s.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
-import {SyndicateHook} from "../src/SyndicateHook.sol";
-import {SyndicateRouter} from "../src/SyndicateRouter.sol";
-import {SyndicateOrderBook} from "../src/SyndicateOrderBook.sol";
+import {SyndicateHook} from "../src/core/SyndicateHook.sol";
+import {SyndicateRouter} from "../src/core/SyndicateRouter.sol";
+import {SyndicateOrderBook} from "../src/core/SyndicateOrderBook.sol";
 
 error DeploySyndicate__HookAddressMismatch(address expected, address actual);
 error DeploySyndicate__SaltNotFound();

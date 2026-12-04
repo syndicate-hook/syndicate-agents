@@ -2,7 +2,7 @@
 
 The smart contracts behind **Syndicate**, a market for Uniswap v4 liquidity management with skin in the game. For what Syndicate is and how it works for users, see the [root README](../README.md); for every design decision and why, see [DESIGN_PROBLEMS.md](../docs/DESIGN_PROBLEMS.md).
 
-Built for the Uniswap Hook Incubator, Cohort 11 (UHI-11), with [Foundry](https://book.getfoundry.sh/) on [Uniswap v4](https://github.com/Uniswap/v4-core) and [OpenZeppelin Uniswap Hooks](https://github.com/OpenZeppelin/uniswap-hooks). The formulas behind shares, fees, skin and the track record are explained with worked examples in the [root README](../README.md#5-the-mathematics); this file covers how the contracts implement them.
+Built with [Foundry](https://book.getfoundry.sh/) on [Uniswap v4](https://github.com/Uniswap/v4-core) and [OpenZeppelin Uniswap Hooks](https://github.com/OpenZeppelin/uniswap-hooks). The formulas behind shares, fees, skin and the track record are explained with worked examples in the [root README](../README.md#5-the-mathematics); this file covers how the contracts implement them.
 
 ---
 
@@ -68,9 +68,9 @@ flowchart LR
 
 | Contract | Job | Size (limit 24,576 B) |
 |---|---|---|
-| [`SyndicateRouter`](src/SyndicateRouter.sol) | Syndicates: shares, fees, rebalancing, exits, claims | ~22.0 KB |
-| [`SyndicateHook`](src/SyndicateHook.sol) | The referee: block-start snapshot, rules on every action, history | ~8.4 KB |
-| [`SyndicateOrderBook`](src/SyndicateOrderBook.sol) | The market: passive LPs' orders and filling them | ~5.2 KB |
+| [`SyndicateRouter`](src/core/SyndicateRouter.sol) | Syndicates: shares, fees, rebalancing, exits, claims | ~22.0 KB |
+| [`SyndicateHook`](src/core/SyndicateHook.sol) | The referee: block-start snapshot, rules on every action, history | ~8.4 KB |
+| [`SyndicateOrderBook`](src/core/SyndicateOrderBook.sol) | The market: passive LPs' orders and filling them | ~5.2 KB |
 
 Wiring (one-time, at deploy): `hook.setRouter(router)` and `router.setOrderBook(orderBook)`. Only the router's positions are Syndicate positions in the hook's eyes; only the order book can call the router's `openFor` / `joinFor`.
 

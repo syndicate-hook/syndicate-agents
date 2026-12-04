@@ -12,9 +12,9 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 
-import {SyndicateHook} from "../../src/SyndicateHook.sol";
-import {SyndicateRouter} from "../../src/SyndicateRouter.sol";
-import {SyndicateOrderBook} from "../../src/SyndicateOrderBook.sol";
+import {SyndicateHook} from "../../src/core/SyndicateHook.sol";
+import {SyndicateRouter} from "../../src/core/SyndicateRouter.sol";
+import {SyndicateOrderBook} from "../../src/core/SyndicateOrderBook.sol";
 
 /**
  * @notice Isolated fixture for unit tests: a fresh PoolManager, the hook at a flag address (deployCodeTo, no

@@ -17,7 +17,7 @@ type Stored = {
   id: string;
   args: Record<string, unknown>;
   block: { number: bigint; timestamp: bigint };
-  log: { logIndex: number };
+  log: { logIndex: number; address: `0x${string}` };
   transaction: { hash: `0x${string}` };
 };
 
@@ -33,6 +33,7 @@ async function store(
     id: `${context.chain.id}:${e.id}`,
     chainId: context.chain.id,
     contract,
+    address: e.log.address.toLowerCase() as `0x${string}`,
     name,
     syndicateId,
     blockNumber: e.block.number,
@@ -63,6 +64,17 @@ ponder.on("SyndicateOrderBook:OrderFilled", ({ event, context }) => store(contex
 ponder.on("SyndicateOrderBook:OrderCancelled", ({ event, context }) =>
   store(context, "SyndicateOrderBook", "OrderCancelled", event),
 );
+
+// Agent-managed Syndicates: mandates created, and every mandate's actions with the agent's note.
+ponder.on("SyndicateAgentFactory:MandateCreated", ({ event, context }) =>
+  store(context, "SyndicateAgentFactory", "MandateCreated", event),
+);
+ponder.on("SyndicateAgentMandate:MandateAction", ({ event, context }) =>
+  store(context, "SyndicateAgentMandate", "MandateAction", event),
+);
+ponder.on("SyndicateAgentMandate:AgentSet", ({ event, context }) => store(context, "SyndicateAgentMandate", "AgentSet", event));
+ponder.on("SyndicateAgentMandate:PausedSet", ({ event, context }) => store(context, "SyndicateAgentMandate", "PausedSet", event));
+ponder.on("SyndicateAgentMandate:Withdrawn", ({ event, context }) => store(context, "SyndicateAgentMandate", "Withdrawn", event));
 
 // PoolManager: keep only pools created with the Syndicate hook.
 ponder.on("PoolManager:Initialize", async ({ event, context }) => {

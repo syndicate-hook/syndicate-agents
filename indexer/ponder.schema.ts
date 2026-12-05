@@ -11,8 +11,10 @@ export const event = onchainTable(
     /** `${chainId}:${Ponder's event id}`, unique across chains. */
     id: t.text().primaryKey(),
     chainId: t.integer().notNull(),
-    /** "SyndicateRouter", "SyndicateOrderBook" or "PoolManager". */
+    /** "SyndicateRouter", "SyndicateOrderBook", "PoolManager", "SyndicateAgentFactory" or "SyndicateAgentMandate". */
     contract: t.text().notNull(),
+    /** The contract that emitted it: tells one mandate's events from another's. */
+    address: t.hex().notNull(),
     /** Event name, e.g. "Joined". */
     name: t.text().notNull(),
     /** The Syndicate it's about, when it has one. */
@@ -27,5 +29,6 @@ export const event = onchainTable(
   (table) => ({
     byKind: index().on(table.chainId, table.contract, table.name),
     bySyndicate: index().on(table.chainId, table.syndicateId),
+    byAddress: index().on(table.chainId, table.address),
   }),
 );

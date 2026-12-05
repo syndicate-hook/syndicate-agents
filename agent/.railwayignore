@@ -1,0 +1,5 @@
+# Not uploaded by `railway up`: local settings (Railway variables replace them) and installed packages.
+.env
+.env.*
+!.env.example
+node_modules

@@ -30,6 +30,16 @@ export const mandateAbi = [
         "internalType": "struct SyndicateAgentMandate.Limits",
         "components": [
           {
+            "name": "canRebalance",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "canFillOrders",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
             "name": "minWidthTicks",
             "type": "int24",
             "internalType": "int24"
@@ -122,6 +132,10 @@ export const mandateAbi = [
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "receive",
+    "stateMutability": "payable"
   },
   {
     "type": "function",
@@ -254,6 +268,19 @@ export const mandateAbi = [
   },
   {
     "type": "function",
+    "name": "getGasBudget",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getLastAgentRebalanceAt",
     "inputs": [
       {
@@ -281,6 +308,16 @@ export const mandateAbi = [
         "type": "tuple",
         "internalType": "struct SyndicateAgentMandate.Limits",
         "components": [
+          {
+            "name": "canRebalance",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "canFillOrders",
+            "type": "bool",
+            "internalType": "bool"
+          },
           {
             "name": "minWidthTicks",
             "type": "int24",
@@ -722,6 +759,44 @@ export const mandateAbi = [
   },
   {
     "type": "event",
+    "name": "GasDeposited",
+    "inputs": [
+      {
+        "name": "from",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "GasRefunded",
+    "inputs": [
+      {
+        "name": "agent",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "amount",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "MandateAction",
     "inputs": [
       {
@@ -828,7 +903,17 @@ export const mandateAbi = [
   },
   {
     "type": "error",
+    "name": "SyndicateAgentMandate__FillNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "SyndicateAgentMandate__InvalidParams",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "SyndicateAgentMandate__NativeTransferFailed",
     "inputs": []
   },
   {
@@ -923,6 +1008,11 @@ export const mandateAbi = [
   },
   {
     "type": "error",
+    "name": "SyndicateAgentMandate__RebalanceNotAllowed",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "SyndicateAgentMandate__RebalanceTooSoon",
     "inputs": [
       {
@@ -981,6 +1071,16 @@ export const factoryAbi = [
         "type": "tuple",
         "internalType": "struct SyndicateAgentMandate.Limits",
         "components": [
+          {
+            "name": "canRebalance",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "canFillOrders",
+            "type": "bool",
+            "internalType": "bool"
+          },
           {
             "name": "minWidthTicks",
             "type": "int24",
@@ -1110,6 +1210,25 @@ export const factoryAbi = [
   },
   {
     "type": "function",
+    "name": "getMandatesOf",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address[]",
+        "internalType": "address[]"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getOrderBook",
     "inputs": [],
     "outputs": [
@@ -1181,6 +1300,16 @@ export const factoryAbi = [
         "indexed": false,
         "internalType": "struct SyndicateAgentMandate.Limits",
         "components": [
+          {
+            "name": "canRebalance",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "canFillOrders",
+            "type": "bool",
+            "internalType": "bool"
+          },
           {
             "name": "minWidthTicks",
             "type": "int24",

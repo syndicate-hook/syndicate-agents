@@ -1,11 +1,22 @@
 import { readFileSync } from "node:fs";
-import { getAddress, isAddress, type Address, type Hex } from "viem";
+import { getAddress, isAddress, parseEther, type Address, type Hex } from "viem";
 
 /** Everything the agent needs, from the environment (see .env.example). */
 export type Config = {
   rpcUrl: string;
   agentKey: Hex;
-  mandate: Address;
+  /**
+   * Own-agent mode: the one mandate this key runs. Leave it out for service mode: run every mandate the factory
+   * lists whose agent is this key (every manager who hired it).
+   */
+  mandate?: Address;
+  /** Service mode: the agent factory to read the mandates from. */
+  factory?: Address;
+  /**
+   * Service mode: skip a mandate whose gas budget is below this (wei), so one manager's actions never cost the
+   * service. Unset: enough for one action at the current gas price.
+   */
+  minGasBudget?: bigint;
   /** Uniswap v4 StateView and V4Quoter; from contracts/script/config/uniswap-v4.json on the testnets. */
   stateView?: Address;
   quoter?: Address;
@@ -51,6 +62,12 @@ function num(name: string, fallback: number): number {
   return n;
 }
 
+function ether(name: string, fallback: string): bigint {
+  const value = process.env[name] || fallback;
+  if (!/^\d+(\.\d+)?$/.test(value)) throw new Error(`${name} must be an amount of ETH, like 0.001: ${value}`);
+  return parseEther(value as `${number}`);
+}
+
 export function loadConfig(argv: string[]): Config {
   const rpcUrl = required("RPC_URL");
   if (!/^(https?|wss?):\/\//.test(rpcUrl)) throw new Error(`RPC_URL must be an http(s) or ws(s) URL: ${rpcUrl}`);
@@ -64,7 +81,9 @@ export function loadConfig(argv: string[]): Config {
   return {
     rpcUrl,
     agentKey: agentKey as Hex,
-    mandate: address("MANDATE", required("MANDATE")),
+    mandate: optionalAddress("MANDATE"),
+    factory: optionalAddress("FACTORY"),
+    minGasBudget: process.env.MIN_GAS_BUDGET ? ether("MIN_GAS_BUDGET", "0") : undefined,
     stateView: optionalAddress("STATE_VIEW"),
     quoter: optionalAddress("QUOTER"),
     decider,
@@ -84,7 +103,14 @@ export function loadConfig(argv: string[]): Config {
 /** Uniswap's official v4 lens addresses per testnet, shared with the contracts' deploy scripts. */
 export function uniswapLenses(chainId: number): { stateView: Address; quoter: Address } | undefined {
   const path = new URL("../../contracts/script/config/uniswap-v4.json", import.meta.url);
-  const json = JSON.parse(readFileSync(path, "utf8")) as Record<string, { StateView?: string; Quoter?: string }>;
+  // Deployed on its own (without contracts/), the agent takes STATE_VIEW and QUOTER from the environment instead.
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+  const json = JSON.parse(text) as Record<string, { StateView?: string; Quoter?: string }>;
   const entry = json[String(chainId)];
   if (!entry?.StateView || !entry.Quoter) return undefined;
   return { stateView: getAddress(entry.StateView), quoter: getAddress(entry.Quoter) };

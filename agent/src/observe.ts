@@ -19,6 +19,9 @@ export type PoolState = {
 };
 
 export type Limits = {
+  /** What the owner hired the agent to do (collecting and claiming are always allowed). */
+  canRebalance: boolean;
+  canFillOrders: boolean;
   minWidthTicks: number;
   maxWidthTicks: number;
   minRebalanceInterval: number;

@@ -18,7 +18,7 @@ export type Decision = {
 
 const SYSTEM = `You are the agent that runs a Syndicate Hook mandate on Uniswap v4.
 
-A Syndicate is one shared Uniswap v4 liquidity position: the manager's own capital plus followers' capital, with the manager keeping a fixed minimum share ("skin"). The mandate is the manager, and you operate it. The mandate's owner fixed your limits on-chain: range widths, cooldowns, a daily rebalance cap, a pool allowlist, the lowest order fee you may accept, your skin, and the capital you may put into one fill. You cannot withdraw money; only the owner can.
+A Syndicate is one shared Uniswap v4 liquidity position: the manager's own capital plus followers' capital, with the manager keeping a fixed minimum share ("skin"). The mandate is the manager, and you operate it. The mandate's owner fixed your limits on-chain: range widths, cooldowns, a daily rebalance cap, a pool allowlist, the lowest order fee you may accept, your skin, the capital you may put into one fill, and whether you may rebalance and fill orders at all. You cannot withdraw money; only the owner can.
 
 Each cycle you receive the mandate's state and a list of candidate actions. Code has already checked every candidate against your limits and priced each rebalance's swap with Uniswap's V4Quoter. Choose one candidate by its id, or "hold" when nothing is worth doing now.
 
@@ -47,16 +47,25 @@ export class Decider {
   async decide(obs: Observation, proposal: Proposal): Promise<Decision> {
     const decision =
       this.claudeOff || proposal.candidates.length === 0
-        ? this.byRules(proposal)
+        ? this.byRules(proposal, obs.paused)
         : await this.byClaude(obs, proposal).catch((error: unknown) => this.onClaudeError(error, proposal));
     this.remember(decision);
     return { ...decision, note: clampNote(decision.note) };
   }
 
   /** The top-priority candidate, with its template note. */
-  private byRules(proposal: Proposal): Decision {
+  private byRules(proposal: Proposal, paused = false): Decision {
     const top = proposal.candidates[0];
-    if (!top) return { note: proposal.skipped[0] ?? "Nothing to do: every Syndicate is in range and no order fits.", by: "rules" };
+    if (!top) {
+      if (paused) return { note: "Holding: the owner has paused the agent.", by: "rules" };
+      const ruledOut = proposal.skipped.length;
+      return {
+        note: ruledOut
+          ? `Nothing worth doing: ${ruledOut} option${ruledOut === 1 ? " was" : "s were"} ruled out by the limits or the cost budget.`
+          : "Nothing to do: every Syndicate is in range, its fees are too small to collect, and no order is open.",
+        by: "rules",
+      };
+    }
     return { candidate: top, note: top.note, by: "rules" };
   }
 

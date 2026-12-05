@@ -1,8 +1,19 @@
 # Syndicate Hook agent
 
-The off-chain half of agent-managed Syndicates ([docs/AGENTS_DESIGN.md](../docs/AGENTS_DESIGN.md), A8). It runs one `SyndicateAgentMandate`: it keeps the mandate's Syndicates in range, collects and claims their fees, and fills passive LPs' orders that fit the mandate's limits. Every action goes through the mandate, which checks the limits again on-chain, and carries a short note saying why. The note is stored in the `MandateAction` event, where followers can read it.
+The off-chain half of agent-managed Syndicates ([docs/AGENTS_DESIGN.md](../docs/AGENTS_DESIGN.md), A8 and A10). It runs `SyndicateAgentMandate`s: for each, it keeps the mandate's Syndicates in range, collects and claims their fees, and fills passive LPs' orders that fit the mandate's limits. Every action goes through the mandate, which checks the limits again on-chain, and carries a short note saying why. The note is stored in the `MandateAction` event, where followers can read it.
+
+**Live:** two services on Railway (`pnpm start`), one per testnet, both with Syndicate's agent key [`0xDBCD552d844B562fe890eB90Ef712BAc6cBD8E42`](https://sepolia.uniscan.xyz/address/0xDBCD552d844B562fe890eB90Ef712BAc6cBD8E42), `DECIDER=rules` and that chain's `FACTORY`, `STATE_VIEW` and `QUOTER` (addresses in the root README's Deployments). Every mandate created in the app hires this key.
 
 The agent's key can't withdraw anything. Only the mandate's owner can take money out, and only to their own address.
+
+## Two modes
+
+| Mode | Set | Runs |
+| --- | --- | --- |
+| **Service** (default) | `FACTORY` | Every mandate the factory lists whose agent is this key, i.e. every manager who hired it on **Your agents** in the app. The list is re-read every cycle, so a new hire starts within one interval. A mandate whose gas budget can't pay for one more action at the current gas price (or is below `MIN_GAS_BUDGET`, if set) is skipped until its owner tops it up. |
+| **One mandate** | `MANDATE` | That one mandate (`FACTORY` is ignored). For development and debugging; the app always hires the service. |
+
+Gas: the key pays each transaction up front, and the mandate pays it back from its gas budget (gas used plus the base cost, at a capped price). Each manager pays for their own mandate's actions only. Which managers hired the service, and what each allows, are read from the chain every cycle: the service keeps no database.
 
 ## One cycle
 
@@ -30,9 +41,15 @@ Then in `agent/`:
 
 ```sh
 pnpm install
-cp .env.example .env    # set AGENT_PRIVATE_KEY to the key SeedAgents printed; the other defaults match a fresh Anvil
+cp .env.example .env    # set AGENT_PRIVATE_KEY to the key SeedAgents printed (the service key); the other defaults match a fresh Anvil
 pnpm dry                # one cycle, simulated only
 pnpm start              # run continuously
+```
+
+To run the agent on a testnet, or on Anvil with your own keys, `CreateMandate` sets up a mandate for any agent address: it creates it, funds it and its gas budget, gives the agent gas and opens its first Syndicate (from `contracts/`):
+
+```sh
+AGENT=<agent address> FACTORY=<factory> forge script script/CreateMandate.s.sol --rpc-url <chain> --account <owner keystore> --sender <owner> --broadcast
 ```
 
 To give the agent something to react to, move the price out of the Syndicates' ranges (from `contracts/`):
@@ -45,7 +62,7 @@ UP=true USD=8000000 forge script script/MovePrice.s.sol --rpc-url anvil --broadc
 
 ## On a testnet
 
-Deploy the factory next to the live contracts (`ROUTER=… ORDER_BOOK=… forge script script/DeployAgents.s.sol --rpc-url unichain_sepolia --account <name> --broadcast --verify`), create and fund a mandate through the factory, and point `RPC_URL`, `MANDATE` and `AGENT_PRIVATE_KEY` at it. Leave `STATE_VIEW` and `QUOTER` empty: the agent reads Uniswap's official addresses for the chain from `contracts/script/config/uniswap-v4.json`.
+Deploy the factory next to the live contracts (`ROUTER=… ORDER_BOOK=… forge script script/DeployAgents.s.sol --rpc-url unichain_sepolia --account <name> --broadcast --verify`), create and fund a mandate with `CreateMandate` (above), and set `RPC_URL`, `AGENT_PRIVATE_KEY` and either `FACTORY` (service) or `MANDATE` (one mandate). For the app to offer the service, put its key's address in `agentService` in `frontend/src/config/deployments.ts`. Leave `STATE_VIEW` and `QUOTER` empty: the agent reads Uniswap's official addresses for the chain from `contracts/script/config/uniswap-v4.json`.
 
 ## Settings
 

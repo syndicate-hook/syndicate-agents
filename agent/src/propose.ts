@@ -94,6 +94,10 @@ async function proposeRebalances(
   const where = s.inRange
     ? `price is ${pct(s.edgeDistance * 10_000)} of the range's width from its edge`
     : `the price has left the range ${priceRange(s.pool, s.lower, s.upper)} and it earns no fees`;
+  if (!obs.limits.canRebalance) {
+    skipped.push(`Syndicate ${s.id}: ${where}, but the owner hasn't allowed the agent to rebalance.`);
+    return;
+  }
   if (obs.now < s.rebalanceReadyAt) {
     skipped.push(`Syndicate ${s.id}: ${where}, but its cooldown runs ${s.rebalanceReadyAt - obs.now}s more.`);
     return;
@@ -187,6 +191,10 @@ function proposeCollect(config: Config, s: SyndicateView, out: Candidate[]) {
 
 function proposeFills(config: Config, obs: Observation, out: Candidate[], skipped: string[]) {
   const { limits } = obs;
+  if (!limits.canFillOrders) {
+    if (obs.orders.length > 0) skipped.push(`${obs.orders.length} open order(s): the owner hasn't allowed the agent to fill orders.`);
+    return;
+  }
   for (const o of obs.orders) {
     const reason = fillRefusal(obs, o);
     if (reason) {

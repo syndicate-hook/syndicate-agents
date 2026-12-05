@@ -2,7 +2,7 @@
 
 The web app for Syndicate Hook: browse Syndicates, join one, post or fill orders, run your own from the Desk, and swap in the demo pools.
 
-**Live:** [syndicate-hook.vercel.app](https://syndicate-hook.vercel.app) on Unichain Sepolia and Base Sepolia. The litepaper is served at [/syndicate-hook-litepaper.pdf](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf).
+**Live:** [syndicate-agents.vercel.app](https://syndicate-agents.vercel.app) on Unichain Sepolia and Base Sepolia. The litepaper is served at [/syndicate-hook-litepaper.pdf](https://syndicate-agents.vercel.app/syndicate-hook-litepaper.pdf).
 
 ## Pages
 
@@ -14,6 +14,7 @@ The web app for Syndicate Hook: browse Syndicates, join one, post or fill orders
 | `/orders`, `/orders/new`, `/orders/[id]` | The order book: post your own terms, or review and fill an order |
 | `/portfolio` | Your stakes, fees, payouts and orders; claim everything in one transaction |
 | `/desk`, `/desk/new` | For managers: open a Syndicate, rebalance, set terms, collect fees, add or withdraw capital, close |
+| `/desk/agent`, `/desk/agent/[mandate]/open` | For mandate owners: create a mandate with its limits, run by Syndicate's agent, and fund it and its gas budget; then per mandate (each card folds to one line): its balances and Syndicates, fund or withdraw, claim, pause or resume the agent, top up or withdraw the gas budget; per Syndicate: Withdraw part of the mandate's stake, Manage (rebalance it, change its public terms, collect its fees, all through the mandate) and Close; open one with the mandate's capital |
 | `/manager/[address]` | A manager's public record, written by the hook |
 | `/swap` | Swap in the demo pools (moves prices and pays Syndicates fees) |
 
@@ -41,7 +42,9 @@ pnpm dev                 # http://localhost:3000
 
 **Against the testnets:** run the indexer too (`cd ../indexer && pnpm dev`) and set `NEXT_PUBLIC_INDEXER_URL=http://localhost:42069`, or point it at the live indexer. Get test ETH for gas from a faucet, then "Get test tokens" in the app.
 
-**Against local Anvil:** start Anvil and deploy with `contracts/script/DeploySyndicate.s.sol` (see `../contracts/README.md`). The addresses on a fresh Anvil are deterministic and already in `src/config/deployments.ts`. "Foundry" appears in the network menu in development.
+**Against local Anvil:** start Anvil and deploy with `contracts/script/DeploySyndicate.s.sol` (see `../contracts/README.md`), plus `DeployAgents` and `SeedAgents` for agent-managed Syndicates. The addresses on a fresh Anvil are deterministic and already in `src/config/deployments.ts`. "Foundry" appears in the network menu in development. To test the indexer too, run it in local mode (`PONDER_CHAINS=anvil` in `../indexer/.env.local`, then `pnpm dev`) and set `NEXT_PUBLIC_ANVIL_INDEXER_URL=http://localhost:42069`.
+
+**Agent-managed Syndicates:** a manager that is an agent's mandate gets an **Agent** badge everywhere its address appears. Its Syndicate page shows the mandate's owner, agent and limits, and the agent's note next to each action; its manager page lists everything the agent did, with the notes. The app knows which managers are mandates from the agent factory (`agentFactory` in `src/config/deployments.ts`). Owners create and run their mandates from **Your agents** (`/desk/agent`); the agent program itself runs separately (`agent/`).
 
 Note that `pnpm dev` compiles each page the first time you open it, so navigation feels slow. For the real feel, run `pnpm build && pnpm start`: pages switch in well under 100 ms.
 
@@ -57,6 +60,7 @@ All are `NEXT_PUBLIC_`, so they end up in the browser. Never put a secret here.
 | `NEXT_PUBLIC_SITE_URL` | The site's public URL, for share-image links on X, Telegram and Discord. |
 | `NEXT_PUBLIC_ENABLE_LOCAL_CHAIN` | Show the local Anvil chain. Default: on in development, off in production builds. |
 | `NEXT_PUBLIC_ANVIL_RPC_URL` | Anvil's RPC. Default `http://127.0.0.1:8545`. |
+| `NEXT_PUBLIC_ANVIL_INDEXER_URL` | An indexer in local mode against Anvil. Empty: on Anvil the app scans the RPC. |
 
 ## Deploy
 

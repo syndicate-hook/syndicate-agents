@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import { isAddress } from "viem";
 import { useAccount } from "wagmi";
 
+import { AgentBadge } from "@/components/agent/manager-link";
+import { MandateFeed, MandateLimits } from "@/components/agent/mandate-panel";
 import { SkinRing } from "@/components/skin-ring";
 import { Badge } from "@/components/ui/badge";
 import { Paged } from "@/components/show-more";
@@ -15,6 +17,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useMandate, useMandateNotes } from "@/hooks/use-agents";
 import { useFollowers } from "@/hooks/use-followers";
 import { useMarket, type SyndicateRow } from "@/hooks/use-market";
 import { formatBps, formatPrice, formatSignedUsd, formatUsd, shortAddress } from "@/lib/format";
@@ -76,11 +79,12 @@ function ResultChart({ closed }: { closed: SyndicateRow[] }) {
   );
 }
 
-function CopyAddress({ address }: { address: string }) {
+export function CopyAddress({ address, size }: { address: string; size?: React.ComponentProps<typeof Button>["size"] }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       variant="outline"
+      size={size}
       onClick={async () => {
         await navigator.clipboard.writeText(address);
         setCopied(true);
@@ -110,6 +114,8 @@ export function ManagerView() {
   const closed = mine.filter((r) => !r.open).sort((a, b) => Number(a.id - b.id));
   const leaders = useMemo(() => new Map(open.map((r) => [r.id, r.leader] as const)), [open]);
   const followers = useFollowers(leaders);
+  const mandate = useMandate(valid ? raw : undefined);
+  const notes = useMandateNotes(valid ? raw : undefined);
 
   if (!valid) {
     return (
@@ -155,8 +161,15 @@ export function ManagerView() {
     <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-10 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div className="flex flex-col gap-2.5">
-          <span className="text-[13px] text-muted-foreground">Manager{isMe && ", that's you"}</span>
-          <h1 className="text-[40px] font-semibold break-all sm:text-[54px]">{shortAddress(raw)}</h1>
+          <span className="text-[13px] text-muted-foreground">
+            {mandate.isMandate ? "Manager: an agent's mandate" : "Manager"}
+            {isMe && ", that's you"}
+            {mandate.data && me?.toLowerCase() === mandate.data.owner.toLowerCase() && ", owned by you"}
+          </span>
+          <h1 className="flex flex-wrap items-center gap-3 text-[40px] font-semibold break-all sm:text-[54px]">
+            {shortAddress(raw)}
+            {mandate.isMandate && <AgentBadge />}
+          </h1>
           <p className="max-w-[64ch] text-muted-foreground">
             Managing since {formatDate(since)}. Every number on this page is recorded by the Syndicate hook as it happens, not reported
             by the manager.
@@ -183,6 +196,27 @@ export function ManagerView() {
           </div>
         ))}
       </dl>
+
+      {mandate.data && (
+        <div className="flex flex-wrap items-start gap-5">
+          <div className="min-w-0 flex-[1_1_420px]">
+            <MandateLimits info={mandate.data} pool={mine[0].pool} />
+          </div>
+          <section className="flex min-w-0 flex-[1_1_420px] flex-col gap-2 rounded-2xl border bg-card p-6" aria-labelledby="notes-heading">
+            <h2 id="notes-heading" className="text-[22px] font-semibold">
+              What the agent did, and why
+            </h2>
+            <p className="text-[13px] text-muted-foreground">Each note is written by the agent and stored on-chain with the action.</p>
+            {notes.data ? (
+              <MandateFeed notes={notes.data} owner={mandate.data.owner} showSyndicate />
+            ) : notes.isError ? (
+              <p className="text-sm text-muted-foreground">Couldn&apos;t load the agent&apos;s actions. Retrying.</p>
+            ) : (
+              <Skeleton className="h-40 w-full rounded-2xl" />
+            )}
+          </section>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-stretch gap-5">
         <section className="flex min-w-0 flex-[1_1_420px] flex-col gap-4 rounded-2xl border bg-card p-6" aria-labelledby="results-heading">

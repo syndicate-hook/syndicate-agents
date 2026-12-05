@@ -8,6 +8,7 @@ import { ClickableRow } from "@/components/clickable-row";
 import { MarketRing } from "@/components/explore/market-ring";
 import { SkinRing, SkinRingLegend } from "@/components/skin-ring";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ManagerLink } from "@/components/agent/manager-link";
 import { Badge } from "@/components/ui/badge";
 import { Paged } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useFollowers } from "@/hooks/use-followers";
 import { useMarket, type SyndicateRow } from "@/hooks/use-market";
-import { formatBps, formatPrice, formatSignedUsd, formatUsd, shortAddress } from "@/lib/format";
+import { formatBps, formatPrice, formatSignedUsd, formatUsd } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Sort = "record" | "fee" | "skin";
@@ -115,9 +116,7 @@ function SyndicatesTable({ rows, followers }: { rows: SyndicateRow[]; followers:
               </TableCell>
               <TableCell>
                 <div className="flex flex-col gap-0.5">
-                  <Link href={`/manager/${row.leader}`} className="font-medium hover:underline">
-                    {shortAddress(row.leader)}
-                  </Link>
+                  <ManagerLink address={row.leader} className="font-medium" />
                   <span className="text-[13px] text-muted-foreground">{history(row)}</span>
                 </div>
               </TableCell>
@@ -159,9 +158,7 @@ function SyndicateCards({ rows, followers }: { rows: SyndicateRow[]; followers: 
               <Link href={`/syndicate/${row.id}`} className="font-heading text-lg font-medium hover:text-highlight">
                 Syndicate {row.id.toString()}
               </Link>
-              <Link href={`/manager/${row.leader}`} className="text-sm hover:underline">
-                {shortAddress(row.leader)}
-              </Link>
+              <ManagerLink address={row.leader} className="text-sm" />
               <span className="text-[13px] text-muted-foreground">{history(row)}</span>
             </div>
             <Badge variant={row.inRange ? "soft" : "warn"}>{row.inRange ? "In range" : "Out of range"}</Badge>

@@ -305,7 +305,7 @@ const QUESTIONS = [
   },
   {
     q: "Is it audited? Is it live?",
-    a: "It's a testnet demo, live on Unichain Sepolia and Base Sepolia. It has 109 tests, including fuzz and invariant tests, but no audit yet, so don't use real funds.",
+    a: "It's a testnet demo, live on Unichain Sepolia and Base Sepolia. It has 119 tests, including fuzz and invariant tests, but no audit yet, so don't use real funds.",
   },
 ] as const;
 

@@ -17,6 +17,8 @@ export default defineConfig({
         "SyndicateOrderBook.sol/**",
         "SyndicateHook.sol/**",
         "PoolSwapTest.sol/**",
+        "SyndicateAgentFactory.sol/**",
+        "SyndicateAgentMandate.sol/**",
       ],
     }),
   ],

@@ -1,0 +1,6 @@
+# Not uploaded by the Vercel CLI: local settings (the Vercel project's variables replace them) and build output.
+.env
+.env.*
+!.env.example
+node_modules
+.next

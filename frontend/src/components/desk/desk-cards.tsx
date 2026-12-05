@@ -24,7 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { getDeployment } from "@/config/deployments";
-import { syndicateHookAbi, syndicateRouterAbi } from "@/generated/contracts";
+import { syndicateAgentMandateAbi, syndicateHookAbi, syndicateRouterAbi } from "@/generated/contracts";
 import type { SyndicateRow } from "@/hooks/use-market";
 import { usePoolFees } from "@/hooks/use-pool-fees";
 import { useTxFlow, type FlowStep } from "@/hooks/use-tx-flow";
@@ -33,6 +33,9 @@ import { useWriteContract } from "@/hooks/use-write-contract";
 import { DUST_USD, formatBps, formatUsd, shortAddress } from "@/lib/format";
 import { rangeTicks, unitMix, usdToToken1 } from "@/lib/setup";
 import { cn } from "@/lib/utils";
+
+/** The note a mandate's owner leaves on actions they take themselves (shown in the mandate's history). */
+const OWNER_NOTE = "By the owner";
 
 function Card({ title, children, className, id }: { title: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
   return (
@@ -53,7 +56,7 @@ function TxButton({ tx, label, ...props }: { tx: ReturnType<typeof useTx>; label
 }
 
 /** Rebalance: move everyone to a new range. The hook enforces: range contains the price, cooldown, price cap. */
-export function RebalanceCard({ row }: { row: SyndicateRow }) {
+export function RebalanceCard({ row, via }: { row: SyndicateRow; via?: Address }) {
   const chainId = useChainId();
   const deployment = getDeployment(chainId);
   const { writeContractAsync } = useWriteContract();
@@ -112,13 +115,21 @@ export function RebalanceCard({ row }: { row: SyndicateRow }) {
     const expected = mix.unitUsd > 0 ? BigInt(Math.floor((row.sizeUsd / mix.unitUsd) * 1e18)) : 0n;
     const minLiquidity = (expected * BigInt(Math.round((100 - slip) * 100))) / 10_000n;
     await tx.run({ pending: "Rebalancing everyone…", done: "Rebalanced", doneDetail: `New range ${formatUsd(lo)} to ${formatUsd(hi)}.` }, () =>
-      writeContractAsync({
-        address: deployment.router,
-        abi: syndicateRouterAbi,
-        functionName: "rebalance",
-        args: [row.id, ticks.tickLower, ticks.tickUpper, minLiquidity],
-        chainId,
-      }),
+      via
+        ? writeContractAsync({
+            address: via,
+            abi: syndicateAgentMandateAbi,
+            functionName: "rebalance",
+            args: [row.id, ticks.tickLower, ticks.tickUpper, minLiquidity, OWNER_NOTE],
+            chainId,
+          })
+        : writeContractAsync({
+            address: deployment.router,
+            abi: syndicateRouterAbi,
+            functionName: "rebalance",
+            args: [row.id, ticks.tickLower, ticks.tickUpper, minLiquidity],
+            chainId,
+          }),
     );
   }
 
@@ -195,7 +206,7 @@ export function RebalanceCard({ row }: { row: SyndicateRow }) {
 }
 
 /** Public terms for followers who join from now on; existing followers keep their fee. */
-export function TermsCard({ row }: { row: SyndicateRow }) {
+export function TermsCard({ row, via }: { row: SyndicateRow; via?: Address }) {
   const chainId = useChainId();
   const deployment = getDeployment(chainId);
   const { writeContractAsync } = useWriteContract();
@@ -239,13 +250,21 @@ export function TermsCard({ row }: { row: SyndicateRow }) {
         onClick={() =>
           deployment &&
           tx.run({ pending: "Updating your terms…", done: "Terms updated", doneDetail: `New followers pay ${feeN}%.` }, () =>
-            writeContractAsync({
-              address: deployment.router,
-              abi: syndicateRouterAbi,
-              functionName: "setPublicTerms",
-              args: [row.id, { cutBps: Math.round(feeN * 100), minJoinValue: usdToToken1(minN, row.pool) }],
-              chainId,
-            }),
+            via
+              ? writeContractAsync({
+                  address: via,
+                  abi: syndicateAgentMandateAbi,
+                  functionName: "setPublicTerms",
+                  args: [row.id, { cutBps: Math.round(feeN * 100), minJoinValue: usdToToken1(minN, row.pool) }],
+                  chainId,
+                })
+              : writeContractAsync({
+                  address: deployment.router,
+                  abi: syndicateRouterAbi,
+                  functionName: "setPublicTerms",
+                  args: [row.id, { cutBps: Math.round(feeN * 100), minJoinValue: usdToToken1(minN, row.pool) }],
+                  chainId,
+                }),
           )
         }
       />
@@ -254,7 +273,7 @@ export function TermsCard({ row }: { row: SyndicateRow }) {
 }
 
 /** The manager's fee from each follower, collected from all of them in one transaction (settleMany). */
-export function FeesCard({ row, followers }: { row: SyndicateRow; followers: Address[] }) {
+export function FeesCard({ row, followers, via }: { row: SyndicateRow; followers: Address[]; via?: Address }) {
   const chainId = useChainId();
   const deployment = getDeployment(chainId);
   const { writeContractAsync } = useWriteContract();
@@ -297,7 +316,10 @@ export function FeesCard({ row, followers }: { row: SyndicateRow; followers: Add
         label: "Collect from the pool",
         detail: `Pulls the ${formatUsd(waitingUsd)} of new fees out of the Uniswap position and splits them by shares. Your own share goes straight to your balance.`,
         pending: "Collecting from the pool…",
-        send: () => writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "collectFees", args: [id], chainId }),
+        send: () =>
+          via
+            ? writeContractAsync({ address: via, abi: syndicateAgentMandateAbi, functionName: "collectFees", args: [id, OWNER_NOTE], chainId })
+            : writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "collectFees", args: [id], chainId }),
       });
     }
     if (list.length > 0) {
@@ -305,10 +327,18 @@ export function FeesCard({ row, followers }: { row: SyndicateRow; followers: Add
         label: `Collect from ${list.length} follower${list.length === 1 ? "" : "s"}`,
         detail: "Your fee from each follower to your balance, and each follower's own share to theirs.",
         pending: "Collecting your fees…",
-        send: () => writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "settleMany", args: [id, list], chainId }),
+        send: () =>
+          via
+            ? writeContractAsync({ address: via, abi: syndicateAgentMandateAbi, functionName: "settleMany", args: [id, list, OWNER_NOTE], chainId })
+            : writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "settleMany", args: [id, list], chainId }),
       });
     }
-    void flow.start({ title: "Collect your fees", done: "Fees collected", doneDetail: "They're in your balance. Withdraw with Claim all.", steps });
+    void flow.start({
+      title: "Collect your fees",
+      done: "Fees collected",
+      doneDetail: via ? "They're claimable by the mandate: use Claim on Your agents." : "They're in your balance. Withdraw with Claim all.",
+      steps,
+    });
   }
 
   return (

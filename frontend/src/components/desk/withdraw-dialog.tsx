@@ -2,6 +2,7 @@
 
 import { TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import type { Address } from "viem";
 import { useChainId } from "wagmi";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,7 +12,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { getDeployment } from "@/config/deployments";
-import { syndicateRouterAbi } from "@/generated/contracts";
+import { syndicateAgentMandateAbi, syndicateRouterAbi } from "@/generated/contracts";
 import type { SyndicateRow } from "@/hooks/use-market";
 import { useTx } from "@/hooks/use-tx";
 import { useWriteContract } from "@/hooks/use-write-contract";
@@ -32,7 +33,10 @@ export function maxWithdrawShares(row: SyndicateRow): bigint {
   return numerator > 0n ? numerator / (BPS - k) : 0n;
 }
 
-export function WithdrawDialog({ row }: { row: SyndicateRow }) {
+/** `via`: a mandate the connected wallet owns; the withdrawal then goes through it and lands in the mandate. */
+export function WithdrawDialog({ row, via }: { row: SyndicateRow; via?: Address }) {
+  const yourBalance = via ? "the mandate's claimable balance" : "your balance";
+  const claimWith = via ? "Claim it into the mandate on Your agents" : "Withdraw it to your wallet with Claim all";
   const chainId = useChainId();
   const deployment = getDeployment(chainId);
   const { writeContractAsync } = useWriteContract();
@@ -55,8 +59,11 @@ export function WithdrawDialog({ row }: { row: SyndicateRow }) {
     const ok = await tx.run(
       closing
         ? { pending: "Closing the Syndicate…", done: `Syndicate ${row.id} closed`, doneDetail: "Everyone was paid out. It's recorded as an auto-exit." }
-        : { pending: "Withdrawing…", done: "Withdrawn", doneDetail: "It's in your balance. Withdraw it to your wallet with Claim all." },
-      () => writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "leaderWithdraw", args: [row.id, s], chainId }),
+        : { pending: "Withdrawing…", done: "Withdrawn", doneDetail: `It's in ${yourBalance}. ${claimWith}.` },
+      () =>
+        via
+          ? writeContractAsync({ address: via, abi: syndicateAgentMandateAbi, functionName: "leaderWithdraw", args: [row.id, s], chainId })
+          : writeContractAsync({ address: deployment.router, abi: syndicateRouterAbi, functionName: "leaderWithdraw", args: [row.id, s], chainId }),
     );
     if (ok) {
       setOpen(false);
@@ -71,7 +78,7 @@ export function WithdrawDialog({ row }: { row: SyndicateRow }) {
         <DialogHeader>
           <DialogTitle className="text-2xl">Withdraw capital</DialogTitle>
           <DialogDescription>
-            You hold {formatUsd(row.managerUsd)}, {Math.round(row.managerPct)}% of Syndicate {row.id.toString()}. Your floor is{" "}
+            {via ? "The mandate holds" : "You hold"} {formatUsd(row.managerUsd)}, {Math.round(row.managerPct)}% of Syndicate {row.id.toString()}. {via ? "Its" : "Your"} floor is{" "}
             {Math.round(row.floorPct)}%.
           </DialogDescription>
         </DialogHeader>
@@ -129,7 +136,7 @@ export function WithdrawDialog({ row }: { row: SyndicateRow }) {
           )}
         </DialogFooter>
         <p className="text-[13px] text-muted-foreground">
-          What you take out goes to your balance on Syndicate first, in both tokens. Withdraw it to your wallet with Claim all.
+          What you take out goes to {yourBalance} on Syndicate first, in both tokens. {claimWith}.
         </p>
       </DialogContent>
     </Dialog>

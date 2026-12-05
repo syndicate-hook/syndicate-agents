@@ -7,6 +7,8 @@ import { useMemo } from "react";
 import { formatUnits } from "viem";
 import { useAccount } from "wagmi";
 
+import { AgentBadge } from "@/components/agent/manager-link";
+import { AgentNote, MandateLimits } from "@/components/agent/mandate-panel";
 import { LiquidityChart } from "@/components/liquidity-chart";
 import { SkinRing } from "@/components/skin-ring";
 import { JoinPanel } from "@/components/syndicate/join-panel";
@@ -16,6 +18,7 @@ import { Paged } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMandate, useMandateNotes, type MandateInfo } from "@/hooks/use-agents";
 import { useFollowers } from "@/hooks/use-followers";
 import { useSyndicate, type SyndicateRow } from "@/hooks/use-market";
 import { usePoolFees } from "@/hooks/use-pool-fees";
@@ -94,9 +97,10 @@ function describe(item: ActivityItem, row: SyndicateRow): { text: string; amount
   return { ...d, text: `${d.text}, collecting ${formatUsd(collected)} in fees first` };
 }
 
-function SidePanel({ row }: { row: SyndicateRow }) {
+function SidePanel({ row, mandate }: { row: SyndicateRow; mandate?: MandateInfo }) {
   const { address } = useAccount();
   const isManager = address?.toLowerCase() === row.leader.toLowerCase();
+  const ownsAgent = Boolean(mandate && address?.toLowerCase() === mandate.owner.toLowerCase());
 
   if (!row.open) {
     return (
@@ -110,6 +114,20 @@ function SidePanel({ row }: { row: SyndicateRow }) {
         </p>
         <Button size="lg" render={<Link href="/portfolio" />}>
           Collect your payout in Portfolio
+        </Button>
+      </div>
+    );
+  }
+  if (ownsAgent) {
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 className="text-[28px] font-semibold">Your agent runs this Syndicate</h2>
+        <p className="text-muted-foreground">
+          Your mandate is its manager. The agent rebalances, collects fees and fills orders within your limits; withdrawing,
+          closing and pausing the agent stay with you, from the mandate contract.
+        </p>
+        <Button size="lg" variant="outline" render={<Link href={`/manager/${row.leader}`} />}>
+          See everything your agent did
         </Button>
       </div>
     );
@@ -137,6 +155,13 @@ export function SyndicateView() {
   const waiting = (row && poolFees.data?.get(row.id)?.usd) || 0;
   const leaders = useMemo(() => new Map(row ? [[row.id, row.leader] as const] : []), [row]);
   const followerData = useFollowers(leaders);
+  const mandate = useMandate(row?.leader);
+  const mandateNotes = useMandateNotes(row?.leader);
+  // The agent's note for each of this Syndicate's actions, by transaction.
+  const noteByTx = useMemo(
+    () => new Map((mandateNotes.data ?? []).filter((n) => n.syndicateId === row?.id).map((n) => [n.tx, n] as const)),
+    [mandateNotes.data, row?.id],
+  );
 
   if (market.status === "no-deployment") {
     return (
@@ -196,9 +221,11 @@ export function SyndicateView() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-[40px] font-semibold sm:text-[54px]">Syndicate {row.id.toString()}</h1>
           {statusBadge(row)}
+          {mandate.isMandate && <AgentBadge />}
         </div>
         <p className="text-muted-foreground">
           {row.pool.pairLabel}, {row.pool.key.fee / 10_000}% pool. Managed by{" "}
+          {mandate.isMandate ? "an agent, " : ""}
           <Link href={`/manager/${row.leader}`} className="text-highlight hover:underline">
             {shortAddress(row.leader)}
           </Link>
@@ -272,6 +299,12 @@ export function SyndicateView() {
             ))}
           </dl>
 
+          {mandate.data && (
+            <div className="max-xl:order-3">
+              <MandateLimits info={mandate.data} pool={row.pool} />
+            </div>
+          )}
+
           <section className="flex flex-col gap-4 rounded-2xl border bg-card p-6 max-xl:order-3" aria-labelledby="position-heading">
             <div className="flex flex-wrap justify-between gap-2">
               <h2 id="position-heading" className="text-[22px] font-semibold">
@@ -300,10 +333,19 @@ export function SyndicateView() {
               <ol className="flex flex-col">
                 {visible.map((item, i) => {
                   const { text, amount } = describe(item, row);
+                  const agentNote = noteByTx.get(item.tx);
                   return (
                     <li key={`${item.block}-${i}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b py-3 last:border-b-0">
                       <span className="w-[72px] shrink-0 text-[13px] text-muted-foreground">{timeAgo(item.time)}</span>
-                      <span className="min-w-0 flex-[1_1_220px]">{text}</span>
+                      <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-1.5">
+                        <span>{text}</span>
+                        {agentNote && (
+                          <AgentNote
+                            note={agentNote.note}
+                            byOwner={Boolean(mandate.data && agentNote.caller.toLowerCase() === mandate.data.owner.toLowerCase())}
+                          />
+                        )}
+                      </span>
                       {amount && <span className="font-heading font-medium max-sm:pl-[88px]">{amount}</span>}
                     </li>
                   );
@@ -317,7 +359,7 @@ export function SyndicateView() {
         </div>
 
         <aside className="flex min-w-0 flex-col rounded-2xl border bg-card p-6 max-xl:order-2 xl:sticky xl:top-6 xl:flex-[1_1_360px]">
-          <SidePanel row={row} />
+          <SidePanel row={row} mandate={mandate.data} />
         </aside>
       </div>
     </main>

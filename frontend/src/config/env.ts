@@ -25,6 +25,11 @@ export const env = {
    * Testnet event history (followers, activity, pools) comes from it. Empty scans the RPC instead.
    */
   indexerUrl: process.env.NEXT_PUBLIC_INDEXER_URL || undefined,
+  /**
+   * An indexer running in local mode against Anvil (indexer/: PONDER_RPC_URL_31337), e.g. http://localhost:42069.
+   * Empty: on Anvil the app scans the RPC instead, which works without an indexer.
+   */
+  anvilIndexerUrl: process.env.NEXT_PUBLIC_ANVIL_INDEXER_URL || undefined,
   /** Optional: enables phone and QR-code wallets (free at cloud.reown.com). Extension wallets work without it. */
   walletConnectProjectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || "",
 } as const;

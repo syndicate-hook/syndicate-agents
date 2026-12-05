@@ -25,6 +25,16 @@ export type Deployment = {
   stateView?: Address;
   /** Block the deployment started at, so event queries don't scan the whole chain. */
   fromBlock: bigint;
+  /**
+   * SyndicateAgentFactory (contracts/script/DeployAgents.s.sol), on chains where agent-managed Syndicates are
+   * deployed. Managers it created are shown as agents. Absent: every manager is shown as a person.
+   */
+  agentFactory?: Address;
+  /**
+   * The key of Syndicate's agent service (agent/ in service mode). Every mandate created in the app hires it; it
+   * runs every mandate whose agent is this address. Absent: the app can't create mandates on this chain.
+   */
+  agentService?: Address;
 };
 
 /**
@@ -44,6 +54,10 @@ export const deployments: Partial<Record<number, Deployment>> = {
     poolFee: 3000,
     tickSpacing: 60,
     fromBlock: 0n,
+    // DeployAgents deploys through CREATE2, so this is the same on every fresh Anvil.
+    agentFactory: "0xB234c0583a71A59275b28DDd23B90375b4Ca3866",
+    // Anvil mnemonic index 10: the key SeedAgents gives the agent (a public test key).
+    agentService: "0xBcd4042DE499D14e55001CcbB24a551F3b954096",
   },
   // Unichain Sepolia: contracts/broadcast/DeploySyndicate.s.sol/1301/run-latest.json (deployed 2026-12-01).
   1301: {
@@ -58,6 +72,10 @@ export const deployments: Partial<Record<number, Deployment>> = {
     tickSpacing: 60,
     stateView: "0xc199F1072a74D4e905ABa1A84d9a45E2546B6222",
     fromBlock: 69243405n,
+    // contracts/broadcast/DeployAgents.s.sol/1301/run-latest.json (block 69644234).
+    agentFactory: "0x1d530e0EF3c2847C03a4219cfa84307eC772F73B",
+    // Syndicate's agent service key (agent/ on Railway, rules decider). Deployed 2026-12-06 with DeployAgents.s.sol.
+    agentService: "0xDBCD552d844B562fe890eB90Ef712BAc6cBD8E42",
   },
   // Base Sepolia: contracts/broadcast/DeploySyndicate.s.sol/84532/run-latest.json (deployed 2026-12-01).
   84532: {
@@ -72,6 +90,10 @@ export const deployments: Partial<Record<number, Deployment>> = {
     tickSpacing: 60,
     stateView: "0x571291b572ed32ce6751a2Cb2486EbEe8DEfB9B4",
     fromBlock: 65870639n,
+    // contracts/broadcast/DeployAgents.s.sol/84532/run-latest.json (block 67874441).
+    agentFactory: "0xc7c44e3Fe8f739a70CccAF79F36b07522fc63CE6",
+    // Syndicate's agent service key (agent/ on Railway, rules decider). Deployed 2026-12-06 with DeployAgents.s.sol.
+    agentService: "0xDBCD552d844B562fe890eB90Ef712BAc6cBD8E42",
   },
 };
 

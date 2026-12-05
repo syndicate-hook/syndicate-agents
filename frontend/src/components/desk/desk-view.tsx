@@ -104,6 +104,9 @@ export function DeskView() {
             <Button variant="outline" render={<Link href="/orders" />}>
               Browse orders
             </Button>
+            <Button variant="outline" render={<Link href="/desk/agent" />}>
+              Let an agent run one
+            </Button>
           </EmptyContent>
         </Empty>
       </Centered>
@@ -134,6 +137,9 @@ export function DeskView() {
         <div className="flex flex-wrap gap-2.5">
           <Button variant="outline" render={<Link href={`/syndicate/${row.id}`} />}>
             Public page
+          </Button>
+          <Button variant="outline" render={<Link href="/desk/agent" />}>
+            Your agents
           </Button>
           <Button render={<Link href="/desk/new" />}>Open a Syndicate</Button>
         </div>

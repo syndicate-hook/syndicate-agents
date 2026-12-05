@@ -78,6 +78,772 @@ export const poolSwapTestAbi = [
 ] as const
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// SyndicateAgentFactory
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export const syndicateAgentFactoryAbi = [
+  {
+    type: 'constructor',
+    inputs: [
+      {
+        name: 'router',
+        internalType: 'contract SyndicateRouter',
+        type: 'address',
+      },
+      {
+        name: 'orderBook',
+        internalType: 'contract SyndicateOrderBook',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'agent', internalType: 'address', type: 'address' },
+      {
+        name: 'limits',
+        internalType: 'struct SyndicateAgentMandate.Limits',
+        type: 'tuple',
+        components: [
+          { name: 'canRebalance', internalType: 'bool', type: 'bool' },
+          { name: 'canFillOrders', internalType: 'bool', type: 'bool' },
+          { name: 'minWidthTicks', internalType: 'int24', type: 'int24' },
+          { name: 'maxWidthTicks', internalType: 'int24', type: 'int24' },
+          {
+            name: 'minRebalanceInterval',
+            internalType: 'uint32',
+            type: 'uint32',
+          },
+          { name: 'maxRebalancesPerDay', internalType: 'uint8', type: 'uint8' },
+          { name: 'maxOpenSyndicates', internalType: 'uint8', type: 'uint8' },
+          { name: 'minOrderCutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'skinBps', internalType: 'uint16', type: 'uint16' },
+          {
+            name: 'maxCapitalPerFill',
+            internalType: 'uint128',
+            type: 'uint128',
+          },
+          {
+            name: 'publicTerms',
+            internalType: 'struct SyndicateRouter.PublicTerms',
+            type: 'tuple',
+            components: [
+              { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+              {
+                name: 'minJoinValue',
+                internalType: 'uint128',
+                type: 'uint128',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'allowedPools',
+        internalType: 'struct PoolKey[]',
+        type: 'tuple[]',
+        components: [
+          { name: 'currency0', internalType: 'Currency', type: 'address' },
+          { name: 'currency1', internalType: 'Currency', type: 'address' },
+          { name: 'fee', internalType: 'uint24', type: 'uint24' },
+          { name: 'tickSpacing', internalType: 'int24', type: 'int24' },
+          { name: 'hooks', internalType: 'contract IHooks', type: 'address' },
+        ],
+      },
+    ],
+    name: 'createMandate',
+    outputs: [
+      {
+        name: 'mandate',
+        internalType: 'contract SyndicateAgentMandate',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getMandateCount',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getMandates',
+    outputs: [{ name: '', internalType: 'address[]', type: 'address[]' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'owner', internalType: 'address', type: 'address' }],
+    name: 'getMandatesOf',
+    outputs: [{ name: '', internalType: 'address[]', type: 'address[]' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getOrderBook',
+    outputs: [
+      {
+        name: '',
+        internalType: 'contract SyndicateOrderBook',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getRouter',
+    outputs: [
+      { name: '', internalType: 'contract SyndicateRouter', type: 'address' },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'account', internalType: 'address', type: 'address' }],
+    name: 'isMandate',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'mandate',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'owner',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'agent',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'limits',
+        internalType: 'struct SyndicateAgentMandate.Limits',
+        type: 'tuple',
+        components: [
+          { name: 'canRebalance', internalType: 'bool', type: 'bool' },
+          { name: 'canFillOrders', internalType: 'bool', type: 'bool' },
+          { name: 'minWidthTicks', internalType: 'int24', type: 'int24' },
+          { name: 'maxWidthTicks', internalType: 'int24', type: 'int24' },
+          {
+            name: 'minRebalanceInterval',
+            internalType: 'uint32',
+            type: 'uint32',
+          },
+          { name: 'maxRebalancesPerDay', internalType: 'uint8', type: 'uint8' },
+          { name: 'maxOpenSyndicates', internalType: 'uint8', type: 'uint8' },
+          { name: 'minOrderCutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'skinBps', internalType: 'uint16', type: 'uint16' },
+          {
+            name: 'maxCapitalPerFill',
+            internalType: 'uint128',
+            type: 'uint128',
+          },
+          {
+            name: 'publicTerms',
+            internalType: 'struct SyndicateRouter.PublicTerms',
+            type: 'tuple',
+            components: [
+              { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+              {
+                name: 'minJoinValue',
+                internalType: 'uint128',
+                type: 'uint128',
+              },
+            ],
+          },
+        ],
+        indexed: false,
+      },
+    ],
+    name: 'MandateCreated',
+  },
+] as const
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// SyndicateAgentMandate
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+export const syndicateAgentMandateAbi = [
+  {
+    type: 'constructor',
+    inputs: [
+      {
+        name: 'router',
+        internalType: 'contract SyndicateRouter',
+        type: 'address',
+      },
+      {
+        name: 'orderBook',
+        internalType: 'contract SyndicateOrderBook',
+        type: 'address',
+      },
+      { name: 'owner', internalType: 'address', type: 'address' },
+      { name: 'agent', internalType: 'address', type: 'address' },
+      {
+        name: 'limits',
+        internalType: 'struct SyndicateAgentMandate.Limits',
+        type: 'tuple',
+        components: [
+          { name: 'canRebalance', internalType: 'bool', type: 'bool' },
+          { name: 'canFillOrders', internalType: 'bool', type: 'bool' },
+          { name: 'minWidthTicks', internalType: 'int24', type: 'int24' },
+          { name: 'maxWidthTicks', internalType: 'int24', type: 'int24' },
+          {
+            name: 'minRebalanceInterval',
+            internalType: 'uint32',
+            type: 'uint32',
+          },
+          { name: 'maxRebalancesPerDay', internalType: 'uint8', type: 'uint8' },
+          { name: 'maxOpenSyndicates', internalType: 'uint8', type: 'uint8' },
+          { name: 'minOrderCutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'skinBps', internalType: 'uint16', type: 'uint16' },
+          {
+            name: 'maxCapitalPerFill',
+            internalType: 'uint128',
+            type: 'uint128',
+          },
+          {
+            name: 'publicTerms',
+            internalType: 'struct SyndicateRouter.PublicTerms',
+            type: 'tuple',
+            components: [
+              { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+              {
+                name: 'minJoinValue',
+                internalType: 'uint128',
+                type: 'uint128',
+              },
+            ],
+          },
+        ],
+      },
+      {
+        name: 'allowedPools',
+        internalType: 'struct PoolKey[]',
+        type: 'tuple[]',
+        components: [
+          { name: 'currency0', internalType: 'Currency', type: 'address' },
+          { name: 'currency1', internalType: 'Currency', type: 'address' },
+          { name: 'fee', internalType: 'uint24', type: 'uint24' },
+          { name: 'tickSpacing', internalType: 'int24', type: 'int24' },
+          { name: 'hooks', internalType: 'contract IHooks', type: 'address' },
+        ],
+      },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  { type: 'receive', stateMutability: 'payable' },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'currencies', internalType: 'Currency[]', type: 'address[]' },
+      { name: 'note', internalType: 'string', type: 'string' },
+    ],
+    name: 'claim',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+      { name: 'note', internalType: 'string', type: 'string' },
+    ],
+    name: 'collectFees',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'orderId', internalType: 'uint256', type: 'uint256' },
+      { name: 'expectedVersion', internalType: 'uint32', type: 'uint32' },
+      { name: 'amount0', internalType: 'uint128', type: 'uint128' },
+      { name: 'amount1', internalType: 'uint128', type: 'uint128' },
+      { name: 'tickLower', internalType: 'int24', type: 'int24' },
+      { name: 'tickUpper', internalType: 'int24', type: 'int24' },
+      { name: 'minLiquidity', internalType: 'uint128', type: 'uint128' },
+      { name: 'note', internalType: 'string', type: 'string' },
+    ],
+    name: 'fillOrder',
+    outputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getAgent',
+    outputs: [{ name: '', internalType: 'address', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getAllowedPools',
+    outputs: [{ name: '', internalType: 'PoolId[]', type: 'bytes32[]' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getFactory',
+    outputs: [{ name: '', internalType: 'address', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getGasBudget',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'syndicateId', internalType: 'uint256', type: 'uint256' }],
+    name: 'getLastAgentRebalanceAt',
+    outputs: [{ name: '', internalType: 'uint256', type: 'uint256' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getLimits',
+    outputs: [
+      {
+        name: '',
+        internalType: 'struct SyndicateAgentMandate.Limits',
+        type: 'tuple',
+        components: [
+          { name: 'canRebalance', internalType: 'bool', type: 'bool' },
+          { name: 'canFillOrders', internalType: 'bool', type: 'bool' },
+          { name: 'minWidthTicks', internalType: 'int24', type: 'int24' },
+          { name: 'maxWidthTicks', internalType: 'int24', type: 'int24' },
+          {
+            name: 'minRebalanceInterval',
+            internalType: 'uint32',
+            type: 'uint32',
+          },
+          { name: 'maxRebalancesPerDay', internalType: 'uint8', type: 'uint8' },
+          { name: 'maxOpenSyndicates', internalType: 'uint8', type: 'uint8' },
+          { name: 'minOrderCutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'skinBps', internalType: 'uint16', type: 'uint16' },
+          {
+            name: 'maxCapitalPerFill',
+            internalType: 'uint128',
+            type: 'uint128',
+          },
+          {
+            name: 'publicTerms',
+            internalType: 'struct SyndicateRouter.PublicTerms',
+            type: 'tuple',
+            components: [
+              { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+              {
+                name: 'minJoinValue',
+                internalType: 'uint128',
+                type: 'uint128',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getOpenSyndicateCount',
+    outputs: [{ name: '', internalType: 'uint8', type: 'uint8' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getOrderBook',
+    outputs: [
+      {
+        name: '',
+        internalType: 'contract SyndicateOrderBook',
+        type: 'address',
+      },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getOwner',
+    outputs: [{ name: '', internalType: 'address', type: 'address' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getRebalancesToday',
+    outputs: [
+      { name: 'used', internalType: 'uint8', type: 'uint8' },
+      { name: 'cap', internalType: 'uint8', type: 'uint8' },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getRouter',
+    outputs: [
+      { name: '', internalType: 'contract SyndicateRouter', type: 'address' },
+    ],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'getSyndicateIds',
+    outputs: [{ name: '', internalType: 'uint256[]', type: 'uint256[]' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [],
+    name: 'isPaused',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'poolId', internalType: 'PoolId', type: 'bytes32' }],
+    name: 'isPoolAllowed',
+    outputs: [{ name: '', internalType: 'bool', type: 'bool' }],
+    stateMutability: 'view',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'syndicateId', internalType: 'uint256', type: 'uint256' }],
+    name: 'leaderClose',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+      { name: 'shares', internalType: 'uint128', type: 'uint128' },
+    ],
+    name: 'leaderWithdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      {
+        name: 'key',
+        internalType: 'struct PoolKey',
+        type: 'tuple',
+        components: [
+          { name: 'currency0', internalType: 'Currency', type: 'address' },
+          { name: 'currency1', internalType: 'Currency', type: 'address' },
+          { name: 'fee', internalType: 'uint24', type: 'uint24' },
+          { name: 'tickSpacing', internalType: 'int24', type: 'int24' },
+          { name: 'hooks', internalType: 'contract IHooks', type: 'address' },
+        ],
+      },
+      { name: 'amount0', internalType: 'uint128', type: 'uint128' },
+      { name: 'amount1', internalType: 'uint128', type: 'uint128' },
+      { name: 'tickLower', internalType: 'int24', type: 'int24' },
+      { name: 'tickUpper', internalType: 'int24', type: 'int24' },
+      { name: 'minLiquidity', internalType: 'uint128', type: 'uint128' },
+      {
+        name: 'publicTerms',
+        internalType: 'struct SyndicateRouter.PublicTerms',
+        type: 'tuple',
+        components: [
+          { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'minJoinValue', internalType: 'uint128', type: 'uint128' },
+        ],
+      },
+    ],
+    name: 'openSyndicate',
+    outputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+    ],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+      { name: 'tickLower', internalType: 'int24', type: 'int24' },
+      { name: 'tickUpper', internalType: 'int24', type: 'int24' },
+      { name: 'minLiquidity', internalType: 'uint128', type: 'uint128' },
+      { name: 'note', internalType: 'string', type: 'string' },
+    ],
+    name: 'rebalance',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'agent', internalType: 'address', type: 'address' }],
+    name: 'setAgent',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [{ name: 'paused', internalType: 'bool', type: 'bool' }],
+    name: 'setPaused',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+      {
+        name: 'publicTerms',
+        internalType: 'struct SyndicateRouter.PublicTerms',
+        type: 'tuple',
+        components: [
+          { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+          { name: 'minJoinValue', internalType: 'uint128', type: 'uint128' },
+        ],
+      },
+    ],
+    name: 'setPublicTerms',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'syndicateId', internalType: 'uint256', type: 'uint256' },
+      { name: 'followers', internalType: 'address[]', type: 'address[]' },
+      { name: 'note', internalType: 'string', type: 'string' },
+    ],
+    name: 'settleMany',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    inputs: [
+      { name: 'currency', internalType: 'Currency', type: 'address' },
+      { name: 'amount', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'withdraw',
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'agent',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+    ],
+    name: 'AgentSet',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      { name: 'from', internalType: 'address', type: 'address', indexed: true },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'GasDeposited',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'agent',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'GasRefunded',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'syndicateId',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: true,
+      },
+      {
+        name: 'action',
+        internalType: 'enum SyndicateAgentMandate.Action',
+        type: 'uint8',
+        indexed: true,
+      },
+      {
+        name: 'caller',
+        internalType: 'address',
+        type: 'address',
+        indexed: true,
+      },
+      { name: 'note', internalType: 'string', type: 'string', indexed: false },
+    ],
+    name: 'MandateAction',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      { name: 'paused', internalType: 'bool', type: 'bool', indexed: false },
+    ],
+    name: 'PausedSet',
+  },
+  {
+    type: 'event',
+    anonymous: false,
+    inputs: [
+      {
+        name: 'currency',
+        internalType: 'Currency',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'amount',
+        internalType: 'uint256',
+        type: 'uint256',
+        indexed: false,
+      },
+    ],
+    name: 'Withdrawn',
+  },
+  { type: 'error', inputs: [], name: 'ReentrancyGuardReentrantCall' },
+  {
+    type: 'error',
+    inputs: [{ name: 'token', internalType: 'address', type: 'address' }],
+    name: 'SafeERC20FailedOperation',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'value', internalType: 'uint256', type: 'uint256' },
+      { name: 'maxValue', internalType: 'uint256', type: 'uint256' },
+    ],
+    name: 'SyndicateAgentMandate__CapitalAboveLimit',
+  },
+  {
+    type: 'error',
+    inputs: [{ name: 'cap', internalType: 'uint8', type: 'uint8' }],
+    name: 'SyndicateAgentMandate__DailyRebalanceCapReached',
+  },
+  { type: 'error', inputs: [], name: 'SyndicateAgentMandate__FillNotAllowed' },
+  { type: 'error', inputs: [], name: 'SyndicateAgentMandate__InvalidParams' },
+  {
+    type: 'error',
+    inputs: [],
+    name: 'SyndicateAgentMandate__NativeTransferFailed',
+  },
+  { type: 'error', inputs: [], name: 'SyndicateAgentMandate__NotOperator' },
+  { type: 'error', inputs: [], name: 'SyndicateAgentMandate__NotOwner' },
+  {
+    type: 'error',
+    inputs: [{ name: 'length', internalType: 'uint256', type: 'uint256' }],
+    name: 'SyndicateAgentMandate__NoteTooLong',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'cutBps', internalType: 'uint16', type: 'uint16' },
+      { name: 'minCutBps', internalType: 'uint16', type: 'uint16' },
+    ],
+    name: 'SyndicateAgentMandate__OrderCutTooLow',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'orderSkinBps', internalType: 'uint16', type: 'uint16' },
+      { name: 'skinBps', internalType: 'uint16', type: 'uint16' },
+    ],
+    name: 'SyndicateAgentMandate__OrderSkinTooHigh',
+  },
+  { type: 'error', inputs: [], name: 'SyndicateAgentMandate__Paused' },
+  {
+    type: 'error',
+    inputs: [{ name: 'poolId', internalType: 'PoolId', type: 'bytes32' }],
+    name: 'SyndicateAgentMandate__PoolNotAllowed',
+  },
+  {
+    type: 'error',
+    inputs: [
+      { name: 'width', internalType: 'int24', type: 'int24' },
+      { name: 'minWidth', internalType: 'int24', type: 'int24' },
+      { name: 'maxWidth', internalType: 'int24', type: 'int24' },
+    ],
+    name: 'SyndicateAgentMandate__RangeWidthOutOfBounds',
+  },
+  {
+    type: 'error',
+    inputs: [],
+    name: 'SyndicateAgentMandate__RebalanceNotAllowed',
+  },
+  {
+    type: 'error',
+    inputs: [{ name: 'readyAt', internalType: 'uint256', type: 'uint256' }],
+    name: 'SyndicateAgentMandate__RebalanceTooSoon',
+  },
+  {
+    type: 'error',
+    inputs: [{ name: 'max', internalType: 'uint8', type: 'uint8' }],
+    name: 'SyndicateAgentMandate__TooManyOpenSyndicates',
+  },
+  {
+    type: 'error',
+    inputs: [],
+    name: 'SyndicateAgentMandate__ZeroSlippageLimit',
+  },
+] as const
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // SyndicateHook
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 

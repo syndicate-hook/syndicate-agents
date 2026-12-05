@@ -112,10 +112,10 @@ Each mandate gets its own contract (not one shared contract holding many mandate
 1. **Observe:** pool price and tick (Uniswap v4 StateView), each Syndicate's range, liquidity and pending fees (router views), open orders (indexer), and the mandate's limits and today's count.
 2. **Propose:** deterministic rules produce **candidate actions** that already pass the mandate's limits: "rebalance to range X", "collect fees" (only above a minimum value, so nobody pays gas to collect dust), "fill order N with range Y".
 3. **Price it:** for each rebalance candidate, quote the swap to the new range's token mix with Uniswap v4's **V4Quoter**. A rebalance whose swap costs more than a set budget (1% of the position by default) is dropped, and the cost goes into the note.
-4. **Decide:** Claude picks among the candidates (or "do nothing") and writes the note, as structured output (`{choice, note}`), checked against the candidate list. With no Claude credentials, or on a refusal or an API error, a rules-only fallback picks the top candidate and writes a template note.
+4. **Decide:** a decider picks among the candidates (or "do nothing") and writes the note. The default is rules: the top-priority candidate with a template note. The optional Claude decider (`DECIDER=claude`) picks by judgement, e.g. widening instead of recentring when the price keeps swinging, and writes its own note, as structured output (`{choice, note}`) checked against the candidate list; on a refusal or an API error it falls back to rules. Both can only choose what the rules proposed, so the decider changes the choice, never the limits.
 5. **Act:** simulate the transaction as the next block, then send it through the mandate. (Simulating on the last mined block can fail the hook's price check, P13, when that block held a big trade: the hook compares with the price at the start of the block.)
 
-Built in [`agent/`](../agent/README.md) (2026-12-05) and run end to end on Anvil: the agent filled two orders, declined one below its minimum fee, recentred three Syndicates after the price left their ranges (swap costs of 0.16–0.17% quoted by V4Quoter), and collected and claimed fees.
+Built in [`agent/`](../agent/README.md) (2026-12-05) and run end to end on Anvil with the rules decider: the agent filled two orders, declined one below its minimum fee, recentred three Syndicates after the price left their ranges (swap costs of 0.16–0.17% quoted by V4Quoter), and collected and claimed fees.
 
 The model only chooses among valid options. The contract checks the limits again either way.
 
@@ -136,7 +136,7 @@ Contracts live in `contracts/src/agent/`; the core contracts are in `contracts/s
 
 ## Off-chain (new)
 
-- **`agent/`**: the observe → propose → decide → act loop (A8). Uses Claude when it has credentials (an `ant auth login` sign-in or `ANTHROPIC_API_KEY`), rules only when it doesn't.
+- **`agent/`**: the observe → propose → decide → act loop (A8). Decides by rules by default; the optional Claude decider (`DECIDER=claude`) needs Claude API credits.
 - **Indexer**: `MandateCreated` and `AgentAction`.
 - **Frontend**: an "Agent-managed" badge, the mandate's limits on the Syndicate page, and the agent activity feed. Creating a mandate in the app is a stretch goal; the demo creates one with a script.
 

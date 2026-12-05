@@ -2,7 +2,7 @@
   "name": "syndicate-agent",
   "private": true,
   "type": "module",
-  "description": "The off-chain agent that runs a Syndicate Hook mandate: observe, propose, decide (Claude or rules), act.",
+  "description": "The off-chain agent that runs a Syndicate Hook mandate: observe, propose, decide (rules, or Claude), act.",
   "scripts": {
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "once": "tsx --env-file-if-exists=.env src/index.ts --once",

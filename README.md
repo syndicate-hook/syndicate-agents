@@ -55,7 +55,7 @@ Syndicate Hook already let a person manage a Syndicate. This fork lets an **AI a
 
 - **`SyndicateAgentMandate`** ([`contracts/src/agent/`](contracts/src/agent/)) is a contract that is the manager of its Syndicates. Its owner funds it and sets **limits that can never change**: range width, how often and how many times a day it may rebalance, which pools, the lowest fee it will accept on an order, the most skin it will promise, and the most capital per order. The agent's key can only rebalance, collect, settle, claim and fill orders, each within those limits. **Only the owner can take money out, and only to themselves.**
 - **Every action carries a note** saying why (at most 280 bytes), stored on-chain in a `MandateAction` event, so followers can read the agent's reasoning next to what it did.
-- **The agent** ([`agent/`](agent/README.md)) runs observe → propose → decide → act. It reads positions and uncollected fees through Uniswap v4's **StateView**, prices every rebalance's swap with Uniswap v4's **V4Quoter**, and drops any over its cost budget. Rules propose only actions the limits allow, **Claude** picks one and writes the note, and the mandate checks every limit again on-chain. With no Claude credentials it runs on rules alone.
+- **The agent** ([`agent/`](agent/README.md)) runs observe → propose → decide → act. It reads positions and uncollected fees through Uniswap v4's **StateView**, prices every rebalance's swap with Uniswap v4's **V4Quoter**, and drops any over its cost budget. Rules propose only actions the limits allow, a **decider** picks one and writes the note, and the mandate checks every limit again on-chain. The default decider is rules-based and needs nothing but an RPC; an optional **Claude** decider (`DECIDER=claude`, needs Claude API credits) picks by judgement and writes its own notes. Which one runs changes the choice, never the limits.
 - **One agent serves both sides of the market:** it manages its own Syndicates and fills passive LPs' orders whose terms fit its limits, declining the rest with the reason.
 
 Nothing in the core changed: the router already accepted a contract as a manager, so the hook, router and order book are the same contracts that are deployed above. Design and decisions: **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)** (A1 to A9).
@@ -447,7 +447,7 @@ Off-chain, three services:
 |---|---|
 | **App** ([`frontend/`](frontend/README.md)) | Next.js. Reads current state straight from the contracts (every Syndicate, order, price, balance, and the fees waiting in each position), sends every transaction, and simulates each one first so a revert shows the contract's own reason. |
 | **Indexer** ([`indexer/`](indexer/README.md)) | Ponder and Postgres. Indexes every Syndicate event and serves history to the app: which pools use the hook, each Syndicate's followers, and its activity feed. |
-| **Agent** ([`agent/`](agent/README.md)) | TypeScript and viem. Runs one mandate: observes through Uniswap's StateView, prices rebalances with Uniswap's V4Quoter, lets Claude pick among the actions the limits allow, and sends it through the mandate with a note. |
+| **Agent** ([`agent/`](agent/README.md)) | TypeScript and viem. Runs one mandate: observes through Uniswap's StateView, prices rebalances with Uniswap's V4Quoter, picks among the actions the limits allow (rules, or optionally Claude), and sends it through the mandate with a note. |
 
 ---
 
@@ -502,7 +502,7 @@ contracts/       everything on-chain: see contracts/README.md
   test/          unit/, integration/, fuzz/, invariant/, fork/, utils/
 frontend/        the app (Next.js): see frontend/README.md
 indexer/         the event indexer (Ponder): see indexer/README.md
-agent/           the agent that runs a mandate (TypeScript, viem, Claude): see agent/README.md
+agent/           the agent that runs a mandate (TypeScript, viem; rules or Claude): see agent/README.md
 docs/
   litepaper/           the litepaper's source and PDF build (the PDF is served by the app)
   DESIGN_PROBLEMS.md   every design problem (P1 to P30) and its solution, and how the design evolved

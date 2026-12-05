@@ -57,7 +57,7 @@ export function loadConfig(argv: string[]): Config {
   const agentKey = required("AGENT_PRIVATE_KEY");
   if (!/^0x[0-9a-fA-F]{64}$/.test(agentKey)) throw new Error("AGENT_PRIVATE_KEY must be a 32-byte hex key");
 
-  const decider = (process.env.DECIDER ?? "claude") as Config["decider"];
+  const decider = (process.env.DECIDER ?? "rules") as Config["decider"];
   if (decider !== "claude" && decider !== "rules") throw new Error(`DECIDER must be claude or rules: ${decider}`);
   const effort = (process.env.CLAUDE_EFFORT ?? "low") as Config["effort"];
 

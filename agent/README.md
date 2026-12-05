@@ -10,7 +10,7 @@ The agent's key can't withdraw anything. Only the mandate's owner can take money
 | --- | --- | --- |
 | Observe | [`src/observe.ts`](src/observe.ts) | Reads the mandate (limits, Syndicates, today's rebalances), each Syndicate's position and uncollected fees through **Uniswap v4's StateView** (`getSlot0`, `getPositionInfo`, `getFeeGrowthInside`), the order book's open orders, and the mandate's balances and claimables. |
 | Propose | [`src/propose.ts`](src/propose.ts) | Rules turn that into **candidates** that already fit the limits: recentre or widen a range the price has left (or is about to leave), fill an order, collect fees once they're worth the gas, claim what the router owes. Each rebalance's swap is priced with **Uniswap v4's V4Quoter**; one over the cost budget is ruled out. Everything ruled out is listed with its reason. |
-| Decide | [`src/decide.ts`](src/decide.ts) | **Claude** picks one candidate id (or "hold") and writes the note, as structured output. It only chooses among checked options and never writes calldata. With no credentials, a refusal or any API error, the **rules** pick the top candidate and use its template note. |
+| Decide | [`src/decide.ts`](src/decide.ts) | A **decider** picks one candidate (or "hold") and writes the note. It only chooses among checked options and never writes calldata. Two are built in: **rules** (the default) take the top-priority candidate with its template note; **Claude** (`DECIDER=claude`) picks by judgement and writes its own note, as structured output checked against the candidate list, falling back to rules on any API error. |
 | Act | [`src/act.ts`](src/act.ts) | Simulates the mandate call as the next block, then sends it and waits for the receipt. A revert is decoded by name, including the hook's errors wrapped by Uniswap v4's `WrappedError`. |
 
 The loop is in [`src/index.ts`](src/index.ts); the floating-point range math in [`src/math.ts`](src/math.ts). ABIs are generated from the Foundry build by [`scripts/gen-abis.mjs`](scripts/gen-abis.mjs) (`pnpm abis` after `forge build`).
@@ -41,7 +41,7 @@ To give the agent something to react to, move the price out of the Syndicates' r
 UP=true USD=8000000 forge script script/MovePrice.s.sol --rpc-url anvil --broadcast
 ```
 
-**Claude.** The agent uses your `ant auth login` sign-in, or `ANTHROPIC_API_KEY` if you set one ([create a key](https://platform.claude.com/settings/keys)). Without either, it says so once and decides by rules. `DECIDER=rules` skips Claude entirely.
+**Deciders.** The rules decider is the default and is the one shown in the demo: it needs nothing but an RPC. The Claude decider is optional and needs Claude API credits (an `ant auth login` sign-in, or `ANTHROPIC_API_KEY`); set `DECIDER=claude` to use it. Either way, the safety comes from the mandate: a decider can only pick among actions the limits allow, and the mandate checks them again on-chain.
 
 ## On a testnet
 

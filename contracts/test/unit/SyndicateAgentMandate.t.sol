@@ -26,6 +26,15 @@ contract SyndicateAgentMandateTest is AgentBase {
         assertEq(mandate.getLimits().skinBps, SKIN_BPS);
     }
 
+    function test_factory_listsMandatesPerOwner() public {
+        SyndicateAgentMandate second = _createMandate(_limits(), _allowed(poolKey));
+        address[] memory bobs = factory.getMandatesOf(bob);
+        assertEq(bobs.length, 2);
+        assertEq(bobs[0], address(mandate));
+        assertEq(bobs[1], address(second));
+        assertEq(factory.getMandatesOf(agent).length, 0);
+    }
+
     function test_constructor_rejectsBadLimits() public {
         SyndicateAgentMandate.Limits memory limits = _limits();
         limits.maxWidthTicks = limits.minWidthTicks - 1;
@@ -80,6 +89,132 @@ contract SyndicateAgentMandateTest is AgentBase {
         vm.prank(bob);
         mandate.withdraw(currency0, 100e18);
         assertEq(currency0.balanceOf(bob) - before, 100e18);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Gas budget: each owner pays for their own agent's transactions
+    // ---------------------------------------------------------------------------------------------
+
+    function _fundGas(uint256 amount) internal {
+        vm.deal(bob, amount);
+        vm.prank(bob);
+        (bool ok,) = address(mandate).call{value: amount}("");
+        assertTrue(ok);
+    }
+
+    function test_gas_agentIsPaidBackFromTheBudget() public {
+        uint256 id = _ownerOpen();
+        _fundGas(1 ether);
+        vm.fee(1 gwei);
+        vm.txGasPrice(2 gwei);
+
+        vm.prank(agent);
+        mandate.collectFees(id, "collect");
+
+        uint256 refund = agent.balance;
+        assertGe(refund, 21_000 * 2 gwei, "at least the base transaction cost");
+        assertLt(refund, 1_000_000 * 2 gwei, "about what the call used");
+        assertEq(mandate.getGasBudget(), 1 ether - refund, "paid out of this mandate's budget");
+    }
+
+    function test_gas_refundPriceIsCapped() public {
+        uint256 id = _ownerOpen();
+        _fundGas(1 ether);
+        vm.fee(1 gwei);
+        vm.txGasPrice(1_000 gwei);
+
+        vm.prank(agent);
+        mandate.collectFees(id, "collect");
+
+        assertLt(agent.balance, 1_000_000 * 3 gwei, "priced at base fee + 2 gwei at most");
+    }
+
+    function test_gas_ownerIsNotPaidBack() public {
+        uint256 id = _ownerOpen();
+        _fundGas(1 ether);
+        vm.txGasPrice(2 gwei);
+
+        vm.prank(bob);
+        mandate.collectFees(id, "collect");
+
+        assertEq(mandate.getGasBudget(), 1 ether);
+    }
+
+    function test_gas_emptyBudgetStillActs() public {
+        uint256 id = _ownerOpen();
+        vm.txGasPrice(2 gwei);
+
+        vm.prank(agent);
+        mandate.collectFees(id, "collect");
+
+        assertEq(agent.balance, 0);
+    }
+
+    function test_gas_ownerWithdrawsTheBudget() public {
+        _fundGas(1 ether);
+        vm.prank(bob);
+        mandate.withdraw(Currency.wrap(address(0)), 0.4 ether);
+        assertEq(bob.balance, 0.4 ether);
+        assertEq(mandate.getGasBudget(), 0.6 ether);
+
+        vm.prank(agent);
+        vm.expectRevert(SyndicateAgentMandate__NotOwner.selector);
+        mandate.withdraw(Currency.wrap(address(0)), 0.6 ether);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Ability switches: what the owner hired the agent to do
+    // ---------------------------------------------------------------------------------------------
+
+    function test_switches_rebalanceOffBlocksAgentNotOwner() public {
+        SyndicateAgentMandate.Limits memory limits = _limits();
+        limits.canRebalance = false;
+        limits.maxRebalancesPerDay = 0; // unused when rebalancing is off
+        mandate = _createMandate(limits, _allowed(poolKey));
+        _fundMandate();
+        uint256 id = _ownerOpen();
+        _nextBlock();
+
+        vm.prank(agent);
+        vm.expectRevert(SyndicateAgentMandate__RebalanceNotAllowed.selector);
+        mandate.rebalance(id, -1200, 1200, 1, "recentre");
+
+        vm.prank(bob);
+        mandate.rebalance(id, -1200, 1200, 1, "the owner still can");
+    }
+
+    function test_switches_fillOffBlocksAgent() public {
+        SyndicateAgentMandate.Limits memory limits = _limits();
+        limits.canFillOrders = false;
+        mandate = _createMandate(limits, _allowed(poolKey));
+        _fundMandate();
+        uint256 orderId = _alexOrder(2_000, 2_000);
+
+        vm.prank(agent);
+        vm.expectRevert(SyndicateAgentMandate__FillNotAllowed.selector);
+        mandate.fillOrder(orderId, 0, 25e18, 25e18, -600, 600, 1, "fill");
+    }
+
+    function test_switches_collectStaysOnWithBothOff() public {
+        SyndicateAgentMandate.Limits memory limits = _limits();
+        limits.canRebalance = false;
+        limits.canFillOrders = false;
+        limits.minWidthTicks = 0; // unused with both off
+        limits.maxWidthTicks = 0;
+        mandate = _createMandate(limits, _allowed(poolKey));
+        _fundMandate();
+        uint256 id = _ownerOpen();
+
+        vm.prank(agent);
+        mandate.collectFees(id, "fees still get collected");
+    }
+
+    function test_switches_rebalanceOnStillNeedsADailyCap() public {
+        SyndicateAgentMandate.Limits memory limits = _limits();
+        limits.maxRebalancesPerDay = 0;
+        vm.prank(bob);
+        vm.expectRevert(SyndicateAgentMandate__InvalidParams.selector);
+        factory.createMandate(agent, limits, _allowed(poolKey));
     }
 
     function test_pause_blocksAgentNotOwner() public {

@@ -33,8 +33,11 @@ abstract contract AgentBase is UnitBase {
         super.setUp();
         factory = new SyndicateAgentFactory(router, orderBook);
         mandate = _createMandate(_limits(), _allowed(poolKey));
+        _fundMandate();
+    }
 
-        // Bob funds his mandate with plain transfers.
+    /// @dev Bob funds his mandate with plain transfers.
+    function _fundMandate() internal {
         vm.startPrank(bob);
         MockERC20(Currency.unwrap(currency0)).transfer(address(mandate), 500e18);
         MockERC20(Currency.unwrap(currency1)).transfer(address(mandate), 500e18);
@@ -47,6 +50,8 @@ abstract contract AgentBase is UnitBase {
 
     function _limits() internal pure returns (SyndicateAgentMandate.Limits memory) {
         return SyndicateAgentMandate.Limits({
+            canRebalance: true,
+            canFillOrders: true,
             minWidthTicks: 600,
             maxWidthTicks: 2_400,
             minRebalanceInterval: AGENT_INTERVAL,

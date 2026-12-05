@@ -46,6 +46,7 @@ contract SyndicateAgentFactory {
 
     address[] private s_mandates;
     mapping(address mandate => bool isMandate) internal s_isMandate;
+    mapping(address owner => address[] mandates) internal s_mandatesOf;
 
     /*//////////////////////////////////////////////////////////////
                                 EVENTS
@@ -86,6 +87,7 @@ contract SyndicateAgentFactory {
         mandate = new SyndicateAgentMandate(i_router, i_orderBook, msg.sender, agent, limits, allowedPools);
         s_isMandate[address(mandate)] = true;
         s_mandates.push(address(mandate));
+        s_mandatesOf[msg.sender].push(address(mandate));
         emit MandateCreated(address(mandate), msg.sender, agent, limits);
     }
 
@@ -99,6 +101,11 @@ contract SyndicateAgentFactory {
 
     function getMandates() external view returns (address[] memory) {
         return s_mandates;
+    }
+
+    /// @notice The mandates `owner` created, oldest first. A mandate's owner never changes, so this stays exact.
+    function getMandatesOf(address owner) external view returns (address[] memory) {
+        return s_mandatesOf[owner];
     }
 
     function getMandateCount() external view returns (uint256) {

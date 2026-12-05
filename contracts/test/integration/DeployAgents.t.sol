@@ -43,6 +43,8 @@ contract DeployAgentsTest is DealFlow {
         SyndicateAgentMandate mandate = factory.createMandate(
             makeAddr("agent"),
             SyndicateAgentMandate.Limits({
+                canRebalance: true,
+                canFillOrders: true,
                 minWidthTicks: 480,
                 maxWidthTicks: 3_600,
                 minRebalanceInterval: 2 minutes,

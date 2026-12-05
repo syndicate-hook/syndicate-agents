@@ -49,6 +49,9 @@ error SyndicateAgentMandate__OrderCutTooLow(uint16 cutBps, uint16 minCutBps);
 error SyndicateAgentMandate__OrderSkinTooHigh(uint16 orderSkinBps, uint16 skinBps);
 error SyndicateAgentMandate__CapitalAboveLimit(uint256 value, uint256 maxValue);
 error SyndicateAgentMandate__TooManyOpenSyndicates(uint8 max);
+error SyndicateAgentMandate__RebalanceNotAllowed();
+error SyndicateAgentMandate__FillNotAllowed();
+error SyndicateAgentMandate__NativeTransferFailed();
 
 /**
  * @title SyndicateAgentMandate
@@ -63,6 +66,9 @@ error SyndicateAgentMandate__TooManyOpenSyndicates(uint8 max);
  *   creation (A3, A4). It can't move tokens out: `withdraw` always pays the owner (A5).
  * Every rebalance, collection, settlement, claim and fill (by either role) emits `MandateAction` with a short note
  * saying why (A7).
+ * Gas: the owner can send the mandate native currency as a gas budget. After each agent action the mandate pays the
+ * agent back what the transaction cost it (gas used plus a fixed overhead, at most base fee + 2 gwei a unit), so a
+ * hosted agent serving many mandates charges each owner only for its own actions. With no budget the agent pays.
  * @dev Deployed by SyndicateAgentFactory, which is how followers recognise an agent-managed Syndicate (A6).
  * Limits and the pool allowlist are written once in the constructor and have no setters. There is no generic
  * `execute`: the permission list is this contract's interface (A2). Syndicates close only through their leader's
@@ -78,6 +84,9 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
 
     /**
      * @notice The agent's limits, fixed for the mandate's life (A3, A4). The owner is not bound by them.
+     * @param canRebalance Whether the agent may rebalance. Off: the width bounds, interval and daily cap are unused.
+     * @param canFillOrders Whether the agent may fill passive LPs' orders. Off: order fee, capital per fill and
+     * public terms are unused. Collecting, settling and claiming are always allowed: they only move money in.
      * @param minWidthTicks Narrowest range the agent may choose (tickUpper - tickLower).
      * @param maxWidthTicks Widest range the agent may choose.
      * @param minRebalanceInterval Seconds between two agent rebalances of one Syndicate (on top of the hook's cooldown).
@@ -89,6 +98,8 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
      * @param publicTerms Public terms for later followers of Syndicates the agent opens by filling an order.
      */
     struct Limits {
+        bool canRebalance;
+        bool canFillOrders;
         int24 minWidthTicks;
         int24 maxWidthTicks;
         uint32 minRebalanceInterval;
@@ -118,6 +129,12 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
 
     uint256 private constant MAX_NOTE_LENGTH = 280;
     uint16 private constant BPS = 10_000;
+    /// @dev Gas an agent transaction pays outside the measured span: the 21,000 base cost. Storage refunds the chain
+    /// gives back at the end aren't seen, so the refund can run a few percent over the real cost (an order fill on
+    /// Anvil: 3%). The price cap below bounds what that can cost an owner.
+    uint256 private constant GAS_OVERHEAD = 21_000;
+    /// @dev Highest priority fee a gas refund pays for, so an agent can't inflate its gas price to drain the budget.
+    uint256 private constant MAX_PRIORITY_FEE = 2 gwei;
 
     SyndicateRouter private immutable i_router;
     SyndicateOrderBook private immutable i_orderBook;
@@ -146,6 +163,8 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
     event AgentSet(address indexed agent);
     event PausedSet(bool paused);
     event Withdrawn(Currency indexed currency, uint256 amount);
+    event GasDeposited(address indexed from, uint256 amount);
+    event GasRefunded(address indexed agent, uint256 amount);
 
     /*//////////////////////////////////////////////////////////////
                                 MODIFIERS
@@ -163,6 +182,13 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
             if (s_paused) revert SyndicateAgentMandate__Paused();
         }
         _;
+    }
+
+    /// @dev After an agent call, pays the agent back its gas from the mandate's budget. The owner pays their own.
+    modifier refundsAgentGas() {
+        uint256 gasStart = gasleft();
+        _;
+        if (msg.sender != i_owner) _refundGas(gasStart);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -188,11 +214,19 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         if (owner == address(0) || address(router) == address(0) || address(orderBook) == address(0)) {
             revert SyndicateAgentMandate__InvalidParams();
         }
+        // Always used: skin and the open-Syndicate cap also bind the owner's own opens through the mandate.
+        if (limits.skinBps == 0 || limits.skinBps > BPS || limits.maxOpenSyndicates == 0) {
+            revert SyndicateAgentMandate__InvalidParams();
+        }
+        // Width bounds apply to every range the agent picks, rebalancing or filling.
         if (
-            limits.minWidthTicks <= 0 || limits.maxWidthTicks < limits.minWidthTicks || limits.skinBps == 0
-                || limits.skinBps > BPS || limits.minOrderCutBps > BPS || limits.publicTerms.cutBps > BPS
-                || limits.maxOpenSyndicates == 0 || limits.maxRebalancesPerDay == 0
+            (limits.canRebalance || limits.canFillOrders)
+                && (limits.minWidthTicks <= 0 || limits.maxWidthTicks < limits.minWidthTicks)
         ) revert SyndicateAgentMandate__InvalidParams();
+        if (limits.canRebalance && limits.maxRebalancesPerDay == 0) revert SyndicateAgentMandate__InvalidParams();
+        if (limits.canFillOrders && (limits.minOrderCutBps > BPS || limits.publicTerms.cutBps > BPS)) {
+            revert SyndicateAgentMandate__InvalidParams();
+        }
 
         i_router = router;
         i_orderBook = orderBook;
@@ -210,6 +244,11 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
                 s_allowedPoolList.push(id);
             }
         }
+    }
+
+    /// @notice Tops up the gas budget the agent's transactions are paid back from. Anyone can send it.
+    receive() external payable {
+        emit GasDeposited(msg.sender, msg.value);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -231,7 +270,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         int24 tickUpper,
         uint128 minLiquidity,
         string calldata note
-    ) external nonReentrant onlyOperator {
+    ) external nonReentrant onlyOperator refundsAgentGas {
         _checkNote(note);
         if (msg.sender != i_owner) _checkAgentRebalance(syndicateId, tickLower, tickUpper, minLiquidity);
         i_router.rebalance(syndicateId, tickLower, tickUpper, minLiquidity);
@@ -260,7 +299,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         int24 tickUpper,
         uint128 minLiquidity,
         string calldata note
-    ) external nonReentrant onlyOperator returns (uint256 syndicateId) {
+    ) external nonReentrant onlyOperator refundsAgentGas returns (uint256 syndicateId) {
         _checkNote(note);
         SyndicateOrderBook.Order memory order = i_orderBook.getOrder(orderId);
         Limits memory limits = s_limits;
@@ -293,7 +332,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
      * @param syndicateId The Syndicate.
      * @param note Why (at most 280 bytes).
      */
-    function collectFees(uint256 syndicateId, string calldata note) external nonReentrant onlyOperator {
+    function collectFees(uint256 syndicateId, string calldata note) external nonReentrant onlyOperator refundsAgentGas {
         _checkNote(note);
         i_router.collectFees(syndicateId);
         emit MandateAction(syndicateId, Action.COLLECT, msg.sender, note);
@@ -309,6 +348,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         external
         nonReentrant
         onlyOperator
+        refundsAgentGas
     {
         _checkNote(note);
         i_router.settleMany(syndicateId, followers);
@@ -321,7 +361,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
      * @param currencies The currencies to claim.
      * @param note Why (at most 280 bytes).
      */
-    function claim(Currency[] calldata currencies, string calldata note) external nonReentrant onlyOperator {
+    function claim(Currency[] calldata currencies, string calldata note) external nonReentrant onlyOperator refundsAgentGas {
         _checkNote(note);
         i_router.claimMany(currencies);
         emit MandateAction(0, Action.CLAIM, msg.sender, note);
@@ -406,12 +446,18 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
     }
 
     /**
-     * @notice Sends tokens held by the mandate to the owner. The only way money leaves the mandate (A5).
-     * @param currency The token.
+     * @notice Sends tokens held by the mandate to the owner. The only way money leaves the mandate (A5), apart from
+     * the agent's gas refunds out of the gas budget.
+     * @param currency The token, or the zero address for the gas budget (native currency).
      * @param amount The amount.
      */
     function withdraw(Currency currency, uint256 amount) external nonReentrant onlyOwner {
-        IERC20(Currency.unwrap(currency)).safeTransfer(i_owner, amount);
+        if (currency.isAddressZero()) {
+            (bool ok,) = i_owner.call{value: amount}("");
+            if (!ok) revert SyndicateAgentMandate__NativeTransferFailed();
+        } else {
+            IERC20(Currency.unwrap(currency)).safeTransfer(i_owner, amount);
+        }
         emit Withdrawn(currency, amount);
     }
 
@@ -442,6 +488,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         internal
     {
         Limits storage limits = s_limits;
+        if (!limits.canRebalance) revert SyndicateAgentMandate__RebalanceNotAllowed();
         _checkWidth(tickLower, tickUpper, limits.minWidthTicks, limits.maxWidthTicks);
         if (minLiquidity == 0) revert SyndicateAgentMandate__ZeroSlippageLimit();
 
@@ -473,6 +520,7 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
         int24 tickUpper,
         uint128 minLiquidity
     ) internal {
+        if (!limits.canFillOrders) revert SyndicateAgentMandate__FillNotAllowed();
         PoolId poolId = order.key.toId();
         if (!s_allowedPools[poolId]) revert SyndicateAgentMandate__PoolNotAllowed(poolId);
         if (order.terms.cutBps < limits.minOrderCutBps) {
@@ -500,6 +548,23 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
     function _recordOpen(uint256 syndicateId) internal {
         s_syndicateIds.push(syndicateId);
         ++s_openSyndicates;
+    }
+
+    /**
+     * @dev Pays `msg.sender` back for this call: gas used since `gasStart` plus GAS_OVERHEAD, at the transaction's gas
+     * price capped at base fee + MAX_PRIORITY_FEE, and never more than the budget holds. A refund that can't be
+     * delivered (2,300 gas stipend) is skipped rather than failing the action.
+     */
+    function _refundGas(uint256 gasStart) internal {
+        uint256 price = tx.gasprice;
+        uint256 maxPrice = block.basefee + MAX_PRIORITY_FEE;
+        if (price > maxPrice) price = maxPrice;
+        uint256 amount = (gasStart - gasleft() + GAS_OVERHEAD) * price;
+        uint256 budget = address(this).balance;
+        if (amount > budget) amount = budget;
+        if (amount == 0) return;
+        (bool ok,) = msg.sender.call{value: amount, gas: 2300}("");
+        if (ok) emit GasRefunded(msg.sender, amount);
     }
 
     /*//////////////////////////////////////////////////////////////
@@ -560,6 +625,11 @@ contract SyndicateAgentMandate is ReentrancyGuardTransient {
     /// @notice Every Syndicate this mandate has opened or filled, open or closed.
     function getSyndicateIds() external view returns (uint256[] memory) {
         return s_syndicateIds;
+    }
+
+    /// @notice The gas budget left for the agent's transactions, in native currency.
+    function getGasBudget() external view returns (uint256) {
+        return address(this).balance;
     }
 
     function getOpenSyndicateCount() external view returns (uint8) {

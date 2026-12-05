@@ -43,6 +43,8 @@ error MovePrice__AnvilOnly(uint256 chainId);
  * whose range the price leaves earns no fees until it is rebalanced.
  * @dev Anvil only:
  *   UP=true USD=8000000 forge script script/MovePrice.s.sol --rpc-url anvil --broadcast
+ * On a local fork of a testnet (which keeps the testnet's chain id), set ALLOW_FORK=true and pass that chain's
+ * HOOK, SWAP_ROUTER (Uniswap's PoolSwapTest), WETH and USDC.
  * UP=true buys mWETH (price up), UP=false sells it. USD is the trade size in dollars (default $8M, enough to push
  * the price out of a ±10% range on the seeded pool). Addresses default to the fresh-Anvil deployment (HOOK,
  * SWAP_ROUTER, WETH, USDC).
@@ -55,7 +57,7 @@ contract MovePrice is Script {
     uint256 private constant ETH_PRICE_USDC = 2_500;
 
     function run() external {
-        if (block.chainid != ANVIL_CHAIN_ID) revert MovePrice__AnvilOnly(block.chainid);
+        if (block.chainid != ANVIL_CHAIN_ID && !vm.envOr("ALLOW_FORK", false)) revert MovePrice__AnvilOnly(block.chainid);
         SyndicateHook hook = SyndicateHook(vm.envOr("HOOK", 0x39Ee1EeaA3Bb4B25A4251929EACb2382298f4f80));
         PoolSwapTest swapRouter =
             PoolSwapTest(payable(vm.envOr("SWAP_ROUTER", 0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0)));

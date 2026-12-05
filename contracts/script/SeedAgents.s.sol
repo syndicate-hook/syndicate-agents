@@ -37,6 +37,7 @@ import {SyndicateAgentFactory} from "../src/agent/SyndicateAgentFactory.sol";
 import {SyndicateAgentMandate} from "../src/agent/SyndicateAgentMandate.sol";
 
 error SeedAgents__AnvilOnly(uint256 chainId);
+error SeedAgents__GasBudgetFailed();
 
 /**
  * @title SeedAgents
@@ -98,6 +99,9 @@ contract SeedAgents is Script {
         SyndicateAgentMandate mandate = s_factory.createMandate(agent, _limits(), pools);
         s_weth.transfer(address(mandate), 200e18); // $500k
         s_usdc.transfer(address(mandate), 500_000e6);
+        // Gas budget: the mandate pays the agent back for each of its transactions.
+        (bool ok,) = payable(address(mandate)).call{value: 1 ether}("");
+        if (!ok) revert SeedAgents__GasBudgetFailed();
 
         // One public agent-managed Syndicate: $120k, ±10%, 15% fee, $1k minimum join.
         (uint128 a0, uint128 a1) = _split(60_000, 60_000);
@@ -181,7 +185,7 @@ contract SeedAgents is Script {
         s_orderBook = SyndicateOrderBook(vm.envOr("ORDER_BOOK", 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707));
         s_weth = MockERC20(vm.envOr("WETH", 0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6));
         s_usdc = MockERC20(vm.envOr("USDC", 0x8A791620dd6260079BF849Dc5567aDC3F2FdC318));
-        s_factory = SyndicateAgentFactory(vm.envOr("FACTORY", 0xFD471836031dc5108809D173A067e8486B9047A3));
+        s_factory = SyndicateAgentFactory(vm.envOr("FACTORY", 0xB234c0583a71A59275b28DDd23B90375b4Ca3866));
         s_wethIs0 = address(s_weth) < address(s_usdc);
         s_key = PoolKey({
             currency0: Currency.wrap(s_wethIs0 ? address(s_weth) : address(s_usdc)),
@@ -200,6 +204,8 @@ contract SeedAgents is Script {
     /// 6 rebalances a day, 3 open Syndicates, orders paying at least 10%, 30% skin, $100k per fill.
     function _limits() internal view returns (SyndicateAgentMandate.Limits memory) {
         return SyndicateAgentMandate.Limits({
+            canRebalance: true,
+            canFillOrders: true,
             minWidthTicks: 480,
             maxWidthTicks: 3_600,
             minRebalanceInterval: 2 minutes,

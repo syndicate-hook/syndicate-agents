@@ -33,6 +33,7 @@ import {SyndicateOrderBook} from "../src/core/SyndicateOrderBook.sol";
 import {SyndicateAgentFactory} from "../src/agent/SyndicateAgentFactory.sol";
 
 error DeployAgents__NotWired(address router, address orderBook);
+error DeployAgents__Create2Failed();
 
 /**
  * @title DeployAgents
@@ -43,6 +44,9 @@ error DeployAgents__NotWired(address router, address orderBook);
  * @dev Run after DeploySyndicate (and, on Anvil, SeedDemo):
  *   forge script script/DeployAgents.s.sol --rpc-url <anvil|unichain_sepolia|base_sepolia> --broadcast [--verify]
  * Router and order book come from env vars ROUTER and ORDER_BOOK, defaulting to the fresh-Anvil deployment.
+ * Every contract goes through the deterministic CREATE2 deployer with a fixed salt, so its address depends only on
+ * its code and constructor arguments, not on what the deployer sent before (on Anvil, DemoPools or not). Running
+ * it again finds the contracts already there and reuses them.
  */
 contract DeployAgents is Script {
     /*//////////////////////////////////////////////////////////////
@@ -52,6 +56,9 @@ contract DeployAgents is Script {
     uint256 private constant ANVIL_CHAIN_ID = 31337;
     address private constant ANVIL_ROUTER = 0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9;
     address private constant ANVIL_ORDER_BOOK = 0x5FC8d32690cc91D4c39d9d3abcBD16989F875707;
+    /// @dev The deterministic CREATE2 deployer (same address on every EVM chain): calldata = salt ‖ initCode.
+    address private constant CREATE2_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
+    bytes32 private constant SALT = keccak256("syndicate-hook.agents.v1");
 
     /*//////////////////////////////////////////////////////////////
                                 FUNCTIONS
@@ -92,9 +99,9 @@ contract DeployAgents is Script {
         if (router.getOrderBook() != address(orderBook) || address(orderBook.getRouter()) != address(router)) {
             revert DeployAgents__NotWired(address(router), address(orderBook));
         }
-        vm.startBroadcast();
-        factory = new SyndicateAgentFactory(router, orderBook);
-        vm.stopBroadcast();
+        factory = SyndicateAgentFactory(
+            _create2(abi.encodePacked(type(SyndicateAgentFactory).creationCode, abi.encode(router, orderBook)))
+        );
     }
 
     /**
@@ -104,9 +111,23 @@ contract DeployAgents is Script {
      * @return quoter The V4Quoter.
      */
     function deployLenses(IPoolManager poolManager) public returns (address stateView, address quoter) {
+        stateView = _create2(abi.encodePacked(type(StateView).creationCode, abi.encode(poolManager)));
+        quoter = _create2(abi.encodePacked(type(V4Quoter).creationCode, abi.encode(poolManager)));
+    }
+
+    /*//////////////////////////////////////////////////////////////
+                            INTERNAL FUNCTIONS
+    //////////////////////////////////////////////////////////////*/
+
+    /// @dev Deploys `initCode` through the CREATE2 deployer with SALT, or returns it if it's already there.
+    function _create2(bytes memory initCode) internal returns (address deployed) {
+        deployed = address(
+            uint160(uint256(keccak256(abi.encodePacked(bytes1(0xff), CREATE2_DEPLOYER, SALT, keccak256(initCode)))))
+        );
+        if (deployed.code.length > 0) return deployed;
         vm.startBroadcast();
-        stateView = address(new StateView(poolManager));
-        quoter = address(new V4Quoter(poolManager));
+        (bool ok,) = CREATE2_DEPLOYER.call(abi.encodePacked(SALT, initCode));
         vm.stopBroadcast();
+        if (!ok || deployed.code.length == 0) revert DeployAgents__Create2Failed();
     }
 }

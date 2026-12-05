@@ -4,6 +4,7 @@ pragma solidity 0.8.26;
 import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {IV4Quoter} from "@uniswap/v4-periphery/src/interfaces/IV4Quoter.sol";
+import {IStateView} from "@uniswap/v4-periphery/src/interfaces/IStateView.sol";
 
 import {DeployAgents, DeployAgents__NotWired} from "../../script/DeployAgents.s.sol";
 import {SyndicateOrderBook} from "../../src/core/SyndicateOrderBook.sol";
@@ -63,8 +64,10 @@ contract DeployAgentsTest is DealFlow {
         assertEq(router.getSyndicate(id).leader, address(mandate));
     }
 
-    function test_quoter_pricesSwapsInTheHookedPool() public {
-        address quoter = deployer.deployQuoter(IPoolManager(address(manager)));
+    function test_lenses_readAndQuoteTheHookedPool() public {
+        (address stateView, address quoter) = deployer.deployLenses(IPoolManager(address(manager)));
+        (, int24 tick,,) = IStateView(stateView).getSlot0(poolId);
+        assertEq(tick, hook.peekSnapshot(poolId).tick, "StateView reads the hooked pool");
         (uint256 amountOut,) = IV4Quoter(quoter)
             .quoteExactInputSingle(
                 IV4Quoter.QuoteExactSingleParams({poolKey: key, zeroForOne: true, exactAmount: 1e6, hookData: ""})

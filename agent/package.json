@@ -1,0 +1,27 @@
+{
+  "name": "syndicate-agent",
+  "private": true,
+  "type": "module",
+  "description": "The off-chain agent that runs a Syndicate Hook mandate: observe, propose, decide (Claude or rules), act.",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "once": "tsx --env-file-if-exists=.env src/index.ts --once",
+    "dry": "tsx --env-file-if-exists=.env src/index.ts --once --dry-run",
+    "abis": "node scripts/gen-abis.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "packageManager": "pnpm@11.22.0",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "viem": "2.35.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,4 @@
+# Dependency build scripts, reviewed explicitly (pnpm 11 refuses unreviewed ones).
+allowBuilds:
+  # esbuild: official bundler; tsx uses it to run the TypeScript sources
+  esbuild: true

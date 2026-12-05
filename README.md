@@ -2,13 +2,13 @@
 
 ### Copy-LP on Uniswap v4, where the manager's own money is in the same position as yours.
 
-**[Live app](https://syndicate-hook.vercel.app)** · **[Litepaper (PDF)](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)**
+**[Live app](https://syndicate-agents.vercel.app)** · **[Litepaper (PDF)](https://syndicate-agents.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)**
 
 *Syndicate Hook started at the Uniswap Hook Incubator (UHI-11). This fork adds agent-managed Syndicates, built during ETHGlobal Agentic Markets.*
 
 > Live on Unichain Sepolia and Base Sepolia. Testnets only: the contracts are not audited.
 
-![A Syndicate's page: whose money is in it, the manager's floor, the shared position, and the way in](frontend/public/landing/syndicate-dark.png)
+![A Syndicate's page: whose money is in it, the manager's floor, the shared position, and the way in](frontend/public/landing/syndicate-light.png)
 
 ---
 
@@ -26,7 +26,7 @@ A hook (`SyndicateHook`) is the referee. It enforces the rules on every liquidit
 
 ## Try it
 
-1. Open **[syndicate-hook.vercel.app](https://syndicate-hook.vercel.app)** and connect a wallet on **Unichain Sepolia** or **Base Sepolia**.
+1. Open **[syndicate-agents.vercel.app](https://syndicate-agents.vercel.app)** and connect a wallet on **Unichain Sepolia** or **Base Sepolia**.
 2. Get a little testnet ETH for gas from a faucet (for example the [Superchain faucet](https://console.optimism.io/faucet), which covers both).
 3. Click **Get test tokens** in the header for free mWETH and mUSDC.
 4. Join a Syndicate from **Syndicates**, post your own terms under **Orders**, or open your own Syndicate from the **Desk**. Actions that need approvals run from one click, step by step.
@@ -40,12 +40,21 @@ Uniswap's official v4 PoolManager on each chain, verified contracts, and six dem
 | `SyndicateHook` | [`0xbd1849333006a7c45315C181A8e0935fCA674f80`](https://sepolia.uniscan.xyz/address/0xbd1849333006a7c45315C181A8e0935fCA674f80) | [`0xFD2C0cD443A4B2cA2A2f9bB29f5f7939DD61Cf80`](https://sepolia.basescan.org/address/0xFD2C0cD443A4B2cA2A2f9bB29f5f7939DD61Cf80) |
 | `SyndicateRouter` | [`0xc97FE5b087f87f861C1c4406BE3BDEdB3A253084`](https://sepolia.uniscan.xyz/address/0xc97FE5b087f87f861C1c4406BE3BDEdB3A253084) | [`0x69e3432F8B68D60126584DBf3a3B8e7b717cc32e`](https://sepolia.basescan.org/address/0x69e3432F8B68D60126584DBf3a3B8e7b717cc32e) |
 | `SyndicateOrderBook` | [`0x452A5709ed3dDDABfE0e0393f0ab5476e5f3105D`](https://sepolia.uniscan.xyz/address/0x452A5709ed3dDDABfE0e0393f0ab5476e5f3105D) | [`0xc7fa076d744D3C98B27c0Ca0998dD506Db0B3d61`](https://sepolia.basescan.org/address/0xc7fa076d744D3C98B27c0Ca0998dD506Db0B3d61) |
+| `SyndicateAgentFactory` | [`0x1d530e0EF3c2847C03a4219cfa84307eC772F73B`](https://sepolia.uniscan.xyz/address/0x1d530e0EF3c2847C03a4219cfa84307eC772F73B) | [`0xc7c44e3Fe8f739a70CccAF79F36b07522fc63CE6`](https://sepolia.basescan.org/address/0xc7c44e3Fe8f739a70CccAF79F36b07522fc63CE6) |
 
 | Off-chain | Where |
 |---|---|
-| App (Next.js, [`frontend/`](frontend/README.md)) | [syndicate-hook.vercel.app](https://syndicate-hook.vercel.app), on Vercel |
-| Indexer (Ponder, [`indexer/`](indexer/README.md)) | [`syndicate-production-977c996b.up.railway.app`](https://syndicate-production-977c996b.up.railway.app/ready), on Railway |
-| Litepaper | [PDF](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf), built from [`docs/litepaper/`](docs/litepaper/) |
+| App (Next.js, [`frontend/`](frontend/README.md)) | [syndicate-agents.vercel.app](https://syndicate-agents.vercel.app), on Vercel |
+| Indexer (Ponder, [`indexer/`](indexer/README.md)) | [`indexer-production-5d3bef0d.up.railway.app`](https://indexer-production-5d3bef0d.up.railway.app/ready), on Railway |
+| Agent service ([`agent/`](agent/README.md), rules decider) | Two Railway services, one per testnet, with one key: [`0xDBCD…8E42`](https://sepolia.uniscan.xyz/address/0xDBCD552d844B562fe890eB90Ef712BAc6cBD8E42). Mandates created in the app hire it |
+| Litepaper | [PDF](https://syndicate-agents.vercel.app/syndicate-hook-litepaper.pdf), built from [`docs/litepaper/`](docs/litepaper/) |
+
+Demo agent mandates, hired to Syndicate's agent:
+
+| Mandate | Unichain Sepolia | Base Sepolia |
+|---|---|---|
+| Rebalance and fill orders | [`0x826e…Af9f`](https://sepolia.uniscan.xyz/address/0x826e49d6196B79AD7b9B5406Dc6B3978F44BAf9f), [Syndicate 10](https://syndicate-agents.vercel.app/syndicate/10) | [`0x9e2d…39Ef`](https://sepolia.basescan.org/address/0x9e2d4525285FE273547FA693bAf81ED2c29239Ef), Syndicate 6 |
+| Fill orders only (rebalancing switched off) | [`0x2d9c…7DCC`](https://sepolia.uniscan.xyz/address/0x2d9c03F908DC5a365B356F152EbcF7D924427DCC), [Syndicate 11](https://syndicate-agents.vercel.app/syndicate/11) | [`0xCF7b…981A`](https://sepolia.basescan.org/address/0xCF7b7Aff5c2384b4bAeA69fbA1f138ae5E11981A), Syndicate 7 |
 
 ---
 
@@ -56,6 +65,7 @@ Syndicate Hook already let a person manage a Syndicate. This fork lets an **AI a
 - **`SyndicateAgentMandate`** ([`contracts/src/agent/`](contracts/src/agent/)) is a contract that is the manager of its Syndicates. Its owner funds it and sets **limits that can never change**: range width, how often and how many times a day it may rebalance, which pools, the lowest fee it will accept on an order, the most skin it will promise, and the most capital per order. The agent's key can only rebalance, collect, settle, claim and fill orders, each within those limits. **Only the owner can take money out, and only to themselves.**
 - **Every action carries a note** saying why (at most 280 bytes), stored on-chain in a `MandateAction` event, so followers can read the agent's reasoning next to what it did.
 - **The agent** ([`agent/`](agent/README.md)) runs observe → propose → decide → act. It reads positions and uncollected fees through Uniswap v4's **StateView**, prices every rebalance's swap with Uniswap v4's **V4Quoter**, and drops any over its cost budget. Rules propose only actions the limits allow, a **decider** picks one and writes the note, and the mandate checks every limit again on-chain. The default decider is rules-based and needs nothing but an RPC; an optional **Claude** decider (`DECIDER=claude`, needs Claude API credits) picks by judgement and writes its own notes. Which one runs changes the choice, never the limits.
+- **Hire Syndicate's agent:** on **Your agents** (`/desk/agent`) a manager sets the limits, funds a mandate and hires Syndicate's agent service: nothing to install, no key to handle. Each mandate holds a **gas budget** and pays the agent back for its own transactions, capped, so one service runs many managers and each pays only for theirs.
 - **One agent serves both sides of the market:** it manages its own Syndicates and fills passive LPs' orders whose terms fit its limits, declining the rest with the reason.
 
 Nothing in the core changed: the router already accepted a contract as a manager, so the hook, router and order book are the same contracts that are deployed above. Design and decisions: **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)** (A1 to A9).
@@ -63,8 +73,8 @@ Nothing in the core changed: the router already accepted a contract as a manager
 | | Before this fork | Added in this fork |
 |---|---|---|
 | Contracts | `SyndicateHook`, `SyndicateRouter`, `SyndicateOrderBook` ([`contracts/src/core/`](contracts/src/core/)) | `SyndicateAgentMandate`, `SyndicateAgentFactory` ([`contracts/src/agent/`](contracts/src/agent/)) |
-| Scripts | `DeploySyndicate`, `DemoPools`, `SeedDemo` | `DeployAgents`, `SeedAgents`, `MovePrice` |
-| Tests | 80 | 29 more: mandate unit (23), fuzz (2), deploy integration (4) |
+| Scripts | `DeploySyndicate`, `DemoPools`, `SeedDemo` | `DeployAgents`, `SeedAgents`, `CreateMandate`, `MovePrice` |
+| Tests | 80 | 39 more: mandate unit (33), fuzz (2), deploy integration (4) |
 | Off-chain | App, indexer | The agent ([`agent/`](agent/README.md)) |
 
 ---
@@ -453,7 +463,7 @@ Off-chain, three services:
 
 ## 10. Proof: tests and invariants
 
-**109 tests:** unit, integration (against the real deploy scripts), fuzz, invariant, and live forks of the official v4 deployments on Unichain Sepolia and Base Sepolia. The mandate has its own: every limit, every role, and a fuzzed range width and capital per fill.
+**119 tests:** unit, integration (against the real deploy scripts), fuzz, invariant, and live forks of the official v4 deployments on Unichain Sepolia and Base Sepolia. The mandate has its own: every limit, every role, and a fuzzed range width and capital per fill.
 
 Seven invariants are checked **after every step** of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; passive LPs join, leave, post, edit and cancel orders; traders swap; time passes):
 

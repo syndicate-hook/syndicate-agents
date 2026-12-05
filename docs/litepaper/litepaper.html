@@ -82,7 +82,7 @@
     <dt>Version</dt><dd>1.0 · December 2026</dd>
     <dt>Author</dt><dd>Muzammil Quraishi (<a href="https://github.com/0xEunum">@0xEunum</a>)</dd>
     <dt>Origin</dt><dd>Started at the Uniswap Hook Incubator, Cohort 11 (UHI-11)</dd>
-    <dt>App</dt><dd><a href="https://syndicate-hook.vercel.app">syndicate-hook.vercel.app</a> (Unichain Sepolia and Base Sepolia)</dd>
+    <dt>App</dt><dd><a href="https://syndicate-agents.vercel.app">syndicate-agents.vercel.app</a> (Unichain Sepolia and Base Sepolia)</dd>
     <dt>Code</dt><dd><a href="https://github.com/0xEunum/syndicate">github.com/0xEunum/syndicate</a></dd>
     <dt>Status</dt><dd>Testnet. The contracts are not audited.</dd>
   </dl>
@@ -325,7 +325,7 @@
   </table>
 
   <h3>6.3 Verification</h3>
-  <p><strong>109 tests</strong> pass: unit, integration against the real deploy script, fuzz, invariant, and live forks of the official Uniswap v4 deployments on Unichain Sepolia and Base Sepolia. Seven invariants are checked after every step of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; followers join and leave; passive LPs post, edit and cancel orders; traders swap; time passes):</p>
+  <p><strong>119 tests</strong> pass: unit, integration against the real deploy script, fuzz, invariant, and live forks of the official Uniswap v4 deployments on Unichain Sepolia and Base Sepolia. Seven invariants are checked after every step of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; followers join and leave; passive LPs post, edit and cancel orders; traders swap; time passes):</p>
   <table>
     <tr><td style="width:4%" class="kanit">1</td><td><strong>Router solvency</strong>: the router can always pay every balance, fee and payout it owes.</td><td style="width:4%" class="kanit">5</td><td><strong>Shares add up</strong>: followers' shares sum exactly to the total minus the manager's.</td></tr>
     <tr><td class="kanit">2</td><td><strong>Order book solvency</strong>: every open order's escrow is held in full.</td><td class="kanit">6</td><td><strong>Router and hook agree</strong>: the public track record matches the books.</td></tr>
@@ -356,9 +356,10 @@
     <tr><td>SyndicateHook</td><td>0xbd1849333006a7c45315C181A8e0935fCA674f80</td><td>0xFD2C0cD443A4B2cA2A2f9bB29f5f7939DD61Cf80</td></tr>
     <tr><td>SyndicateRouter</td><td>0xc97FE5b087f87f861C1c4406BE3BDEdB3A253084</td><td>0x69e3432F8B68D60126584DBf3a3B8e7b717cc32e</td></tr>
     <tr><td>SyndicateOrderBook</td><td>0x452A5709ed3dDDABfE0e0393f0ab5476e5f3105D</td><td>0xc7fa076d744D3C98B27c0Ca0998dD506Db0B3d61</td></tr>
+    <tr><td>SyndicateAgentFactory</td><td>0x1d530e0EF3c2847C03a4219cfa84307eC772F73B</td><td>0xc7c44e3Fe8f739a70CccAF79F36b07522fc63CE6</td></tr>
   </table>
   <ul>
-    <li><strong>App</strong>: <a href="https://syndicate-hook.vercel.app">syndicate-hook.vercel.app</a>. Browse Syndicates, join, post and fill orders, run a Syndicate from the Desk, and swap in the demo pools. Every action that needs several transactions (approvals, then the action) runs from one click.</li>
+    <li><strong>App</strong>: <a href="https://syndicate-agents.vercel.app">syndicate-agents.vercel.app</a>. Browse Syndicates, join, post and fill orders, run a Syndicate from the Desk, and swap in the demo pools. Every action that needs several transactions (approvals, then the action) runs from one click.</li>
     <li><strong>Indexer</strong>: a Ponder service reads every Syndicate event into Postgres and serves the history (followers, activity, pools) to the app.</li>
     <li><strong>Source</strong>: <a href="https://github.com/0xEunum/syndicate">github.com/0xEunum/syndicate</a> (contracts, app and indexer).</li>
   </ul>

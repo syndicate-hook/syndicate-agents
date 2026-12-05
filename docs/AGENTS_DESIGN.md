@@ -61,6 +61,7 @@ There is no generic `execute(target, data)`. Each allowed action is its own func
 
 **Solution:** Limits set by the owner when the mandate is created, checked on every agent rebalance, on top of the hook's caps (P13):
 
+- **Switch:** `canRebalance`. Off: the agent can't rebalance at all (`RebalanceNotAllowed`) and the limits below are unused; the owner still can.
 - **Range width:** between `minWidthTicks` and `maxWidthTicks`.
 - **Agent cooldown:** `minRebalanceInterval`, stricter than the hook's, per Syndicate.
 - **Daily cap:** at most `maxRebalancesPerDay` across the mandate.
@@ -74,6 +75,7 @@ The worst a misbehaving agent can do is a small, bounded number of rebalances a 
 
 **Solution:** Fill limits, also set at creation:
 
+- **Switch:** `canFillOrders`. Off: the agent can't fill (`FillNotAllowed`) and the fee, capital and public-terms limits are unused. Collecting, settling and claiming have no switch: they only move money in.
 - **Pool allowlist:** only pools Bob picked (each one already uses the Syndicate hook).
 - **Capital per fill:** at most `maxCapitalPerFill` (value in token1 at the block-start price, as in P26).
 - **Open Syndicates:** at most `maxOpenSyndicates` at once.
@@ -87,7 +89,7 @@ The mandate approves the order book for exactly the fill amount, just before the
 
 **Problem:** Payouts must reach Bob, and a stolen agent key must not change that.
 
-**Solution:** The router credits the mandate's claimable balance, because the mandate is the manager. `claim` (agent or owner) moves tokens into the mandate, where they can fund the next fill. Only `withdraw` moves tokens out of the mandate, and it always sends them to `owner`. A stolen agent key can make the agent work badly within the limits, but it can't steal anything.
+**Solution:** The router credits the mandate's claimable balance, because the mandate is the manager. `claim` (agent or owner) moves tokens into the mandate, where they can fund the next fill. Only `withdraw` moves tokens out of the mandate, and it always sends them to `owner`. A stolen agent key can make the agent work badly within the limits, but it can't steal anything. The one other outflow is the gas budget (A10), which only pays the agent back for gas it spent, at a capped price.
 
 ### ✅ A6: How do followers know a Syndicate is agent-managed?
 
@@ -126,6 +128,14 @@ The model only chooses among valid options. The contract checks the limits again
 **Solution:** `pause()` and `setAgent(newAgent)` (owner only) take effect in the next block. Bob can still do everything himself while the agent is paused: close, withdraw, rebalance. Followers are never stuck: `leave` works as always, whoever the manager is.
 
 ---
+
+### ✅ A10: Hiring an agent, and who pays for gas
+
+**Problem:** Asking every manager to create a wallet, fund it with gas and run the agent program themselves is too much: most managers would never get started. But a shared agent that pays everyone's gas from one wallet would let one manager's activity cost another's.
+
+**Solution:** Managers hire **Syndicate's agent**: one agent service (`agent/` with `FACTORY` set, rules decider) that runs every mandate whose `agent` is its key, re-reading the factory's list every cycle, so a new hire starts within a minute. Which managers hired it and what each allows are both on-chain: no database. The program runs off-chain, but it can't step outside a mandate's limits, which are on-chain and fixed. The app only offers this service (a manager never handles an agent key); `setAgent` stays in the contract so the owner can revoke the key, and so the service key can be rotated if it ever leaks. The agent program can also run a single mandate (`MANDATE` set), for development.
+
+Gas is paid per manager on-chain: each mandate holds native currency as a **gas budget** (anyone can top it up with a plain transfer; the owner can withdraw it). After each agent action the mandate pays the agent back the gas used plus the 21,000 base cost, at the transaction's gas price capped at base fee + 2 gwei, so an agent can't drain a budget by bidding up its price. The refund can run a few percent over the real cost because the chain's storage refunds aren't visible mid-call (3% on an order fill on Anvil). The service skips a mandate whose budget can't pay for one more action at the current gas price (or is below `MIN_GAS_BUDGET`, if set) and says so in its log, so a manager who stops paying stops being served. On OP-stack chains the L1 data fee isn't included; on testnets it's negligible.
 
 ## Contracts (new)
 

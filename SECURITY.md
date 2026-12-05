@@ -6,10 +6,10 @@ Syndicate Hook is a hackathon project that started at the Uniswap Hook Incubator
 
 What has been done:
 
-- 109 tests: unit, integration against the real deploy scripts, fuzz, invariant (seven invariants checked after every step of random action sequences), and forks of the official Uniswap v4 deployments.
+- 119 tests: unit, integration against the real deploy scripts, fuzz, invariant (seven invariants checked after every step of random action sequences), and forks of the official Uniswap v4 deployments.
 - A reviewed [Slither](https://github.com/crytic/slither) static-analysis run.
 - No admin keys in the core: no owner, no pause, no upgrades. The deployer's only powers were two one-time wiring calls at deployment, both already used.
-- Agent mandates (`SyndicateAgentMandate`) do have an owner and can be paused, but each one belongs to the person who created it and only controls that person's own capital. Its agent key is held to limits fixed at creation and can't move money out.
+- Agent mandates (`SyndicateAgentMandate`) do have an owner and can be paused, but each one belongs to the person who created it and only controls that person's own capital. Its agent key is held to limits fixed at creation and can't move money out, apart from being paid back for its own gas out of the mandate's gas budget, at a capped price.
 
 The design's threat model and defences are in the [README](README.md#7-attacks-and-defences), [docs/DESIGN_PROBLEMS.md](docs/DESIGN_PROBLEMS.md) and, for agents, [docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md).
 

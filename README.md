@@ -47,24 +47,25 @@ Uniswap's official v4 PoolManager on each chain, verified contracts, and six dem
 | Indexer (Ponder, [`indexer/`](indexer/README.md)) | [`syndicate-production-977c996b.up.railway.app`](https://syndicate-production-977c996b.up.railway.app/ready), on Railway |
 | Litepaper | [PDF](https://syndicate-hook.vercel.app/syndicate-hook-litepaper.pdf), built from [`docs/litepaper/`](docs/litepaper/) |
 
-## Partner integrations
+---
 
-**Unichain.** Syndicate Hook is deployed and live on **Unichain Sepolia**, against Uniswap's official v4 PoolManager there, and the app opens on Unichain by default. Where it is in the code:
+## New: agent-managed Syndicates
 
-| Part | Where |
-|---|---|
-| Deployment config: Unichain Sepolia's official v4 addresses (PoolManager, StateView, routers) | [`contracts/script/config/uniswap-v4.json`](contracts/script/config/uniswap-v4.json), read by [`contracts/script/HelperConfig.s.sol`](contracts/script/HelperConfig.s.sol) (chain 1301) |
-| RPC and contract verification on Uniscan | [`contracts/foundry.toml`](contracts/foundry.toml) (`unichain_sepolia`) |
-| Fork tests against the live Unichain Sepolia PoolManager | [`contracts/test/fork/LiveTestnets.t.sol`](contracts/test/fork/LiveTestnets.t.sol) (`UnichainSepoliaForkTest`) |
-| Deployment record | [`contracts/broadcast/DeploySyndicate.s.sol/1301/`](contracts/broadcast/DeploySyndicate.s.sol/1301/) and the addresses [above](#deployments) |
-| App: Unichain Sepolia as the default chain, its deployment and RPC | [`frontend/src/lib/wagmi.ts`](frontend/src/lib/wagmi.ts), [`frontend/src/config/deployments.ts`](frontend/src/config/deployments.ts), [`frontend/src/components/providers.tsx`](frontend/src/components/providers.tsx) |
-| Indexer: Unichain Sepolia events | [`indexer/ponder.config.ts`](indexer/ponder.config.ts), [`indexer/src/deployments.ts`](indexer/src/deployments.ts) |
+Syndicate Hook already let a person manage a Syndicate. This fork lets an **AI agent** manage one, without giving the agent the money.
 
-No other partner integrations. (The same contracts are also deployed on Base Sepolia, which is not a partner in this hookathon.)
+- **`SyndicateAgentMandate`** ([`contracts/src/agent/`](contracts/src/agent/)) is a contract that is the manager of its Syndicates. Its owner funds it and sets **limits that can never change**: range width, how often and how many times a day it may rebalance, which pools, the lowest fee it will accept on an order, the most skin it will promise, and the most capital per order. The agent's key can only rebalance, collect, settle, claim and fill orders, each within those limits. **Only the owner can take money out, and only to themselves.**
+- **Every action carries a note** saying why (at most 280 bytes), stored on-chain in a `MandateAction` event, so followers can read the agent's reasoning next to what it did.
+- **The agent** ([`agent/`](agent/README.md)) runs observe → propose → decide → act. It reads positions and uncollected fees through Uniswap v4's **StateView**, prices every rebalance's swap with Uniswap v4's **V4Quoter**, and drops any over its cost budget. Rules propose only actions the limits allow, **Claude** picks one and writes the note, and the mandate checks every limit again on-chain. With no Claude credentials it runs on rules alone.
+- **One agent serves both sides of the market:** it manages its own Syndicates and fills passive LPs' orders whose terms fit its limits, declining the rest with the reason.
 
-## Credits
+Nothing in the core changed: the router already accepted a contract as a manager, so the hook, router and order book are the same contracts that are deployed above. Design and decisions: **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)** (A1 to A9).
 
-Built on [Uniswap v4](https://github.com/Uniswap/v4-core) (core and periphery libraries such as `TickMath`, `FullMath`, `StateLibrary` and `LiquidityAmounts`) and [OpenZeppelin](https://github.com/OpenZeppelin) (`BaseHook` and `CurrencySettler` from [uniswap-hooks](https://github.com/OpenZeppelin/uniswap-hooks), plus `SafeERC20` and `ReentrancyGuardTransient`), all imported as libraries. Everything else (the hook, router, order book, app and indexer) was written for this hookathon.
+| | Before this fork | Added in this fork |
+|---|---|---|
+| Contracts | `SyndicateHook`, `SyndicateRouter`, `SyndicateOrderBook` ([`contracts/src/core/`](contracts/src/core/)) | `SyndicateAgentMandate`, `SyndicateAgentFactory` ([`contracts/src/agent/`](contracts/src/agent/)) |
+| Scripts | `DeploySyndicate`, `DemoPools`, `SeedDemo` | `DeployAgents`, `SeedAgents`, `MovePrice` |
+| Tests | 80 | 29 more: mandate unit (23), fuzz (2), deploy integration (4) |
+| Off-chain | App, indexer | The agent ([`agent/`](agent/README.md)) |
 
 ---
 
@@ -429,18 +430,30 @@ Three contracts, one job each:
 
 Why three: as one contract the router compiled to about 32 KB, over the 24 KB contract limit, and solc 0.8.26 (pinned by v4's PoolManager) crashed on it. Every function, callback and fixed-point detail is in **[contracts/README.md](contracts/README.md)**.
 
-Off-chain, two services serve the app:
+**Agent-managed Syndicates** sit on top, without changing these three: a `SyndicateAgentMandate` calls the router and the order book as an ordinary manager, and an agent key calls the mandate.
+
+```mermaid
+flowchart LR
+    OW["Owner"] -->|"funds, sets limits once,<br/>withdraws to self"| MD["SyndicateAgentMandate<br/>the manager"]
+    AG["Agent key"] -->|"rebalance, collect, settle,<br/>claim, fill orders: within limits"| MD
+    MD -->|"open, rebalance, collect, claim"| R["SyndicateRouter"]
+    MD -->|"fillOrder"| OB["SyndicateOrderBook"]
+    FA["SyndicateAgentFactory"] -.->|"creates, isMandate"| MD
+```
+
+Off-chain, three services:
 
 | Part | Job |
 |---|---|
 | **App** ([`frontend/`](frontend/README.md)) | Next.js. Reads current state straight from the contracts (every Syndicate, order, price, balance, and the fees waiting in each position), sends every transaction, and simulates each one first so a revert shows the contract's own reason. |
 | **Indexer** ([`indexer/`](indexer/README.md)) | Ponder and Postgres. Indexes every Syndicate event and serves history to the app: which pools use the hook, each Syndicate's followers, and its activity feed. |
+| **Agent** ([`agent/`](agent/README.md)) | TypeScript and viem. Runs one mandate: observes through Uniswap's StateView, prices rebalances with Uniswap's V4Quoter, lets Claude pick among the actions the limits allow, and sends it through the mandate with a note. |
 
 ---
 
 ## 10. Proof: tests and invariants
 
-**80 tests:** unit, integration (against the real deploy script), fuzz, invariant, and live forks of the official v4 deployments on Unichain Sepolia and Base Sepolia.
+**109 tests:** unit, integration (against the real deploy scripts), fuzz, invariant, and live forks of the official v4 deployments on Unichain Sepolia and Base Sepolia. The mandate has its own: every limit, every role, and a fuzzed range width and capital per fill.
 
 Seven invariants are checked **after every step** of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; passive LPs join, leave, post, edit and cancel orders; traders swap; time passes):
 
@@ -466,15 +479,17 @@ forge test --match-path "test/invariant/*" -vv
 
 forge script script/DeploySyndicate.s.sol --rpc-url unichain_sepolia \
   --account <keystore> --sender <address> --broadcast --verify
+ROUTER=<router> ORDER_BOOK=<order book> forge script script/DeployAgents.s.sol --rpc-url unichain_sepolia \n  --account <keystore> --sender <address> --broadcast --verify
 ```
 
-Networks: Anvil (deploys its own PoolManager), Unichain Sepolia and Base Sepolia (official Uniswap v4 deployments). The script deploys the hook at a mined permission address, then the router and the order book, wires them, and creates a demo mWETH/mUSDC pool seeded with liquidity.
+Networks: Anvil (deploys its own PoolManager), Unichain Sepolia and Base Sepolia (official Uniswap v4 deployments). The script deploys the hook at a mined permission address, then the router and the order book, wires them, and creates a demo mWETH/mUSDC pool seeded with liquidity. `DeployAgents` then deploys the mandate factory next to an existing router and order book.
 
-The app and the indexer each have their own guide, with local setup, configuration and deployment: **[frontend/README.md](frontend/README.md)** and **[indexer/README.md](indexer/README.md)**. In short:
+The app, the indexer and the agent each have their own guide, with local setup, configuration and deployment: **[frontend/README.md](frontend/README.md)**, **[indexer/README.md](indexer/README.md)** and **[agent/README.md](agent/README.md)** (which also walks through a full local run: deploy, seed, create a mandate, move the price, watch the agent act). In short:
 
 ```bash
 cd indexer  && pnpm install && pnpm dev    # http://localhost:42069
 cd frontend && pnpm install && pnpm dev    # http://localhost:3000 (set NEXT_PUBLIC_INDEXER_URL to the indexer)
+cd agent    && pnpm install && pnpm dry    # one simulated cycle; pnpm start to run (see agent/.env.example)
 ```
 
 ```
@@ -482,10 +497,12 @@ contracts/       everything on-chain: see contracts/README.md
   src/core/      SyndicateRouter.sol, SyndicateOrderBook.sol, SyndicateHook.sol
   src/agent/     SyndicateAgentMandate.sol, SyndicateAgentFactory.sol (new: agent-managed Syndicates)
   src/libraries/ PriceMath.sol, SyndicateTypes.sol
-  script/        HelperConfig.s.sol, DeploySyndicate.s.sol, mocks/, config/uniswap-v4.json
+  script/        HelperConfig.s.sol, DeploySyndicate.s.sol, DemoPools.s.sol, SeedDemo.s.sol,
+                 DeployAgents.s.sol, SeedAgents.s.sol, MovePrice.s.sol, mocks/, config/uniswap-v4.json
   test/          unit/, integration/, fuzz/, invariant/, fork/, utils/
 frontend/        the app (Next.js): see frontend/README.md
 indexer/         the event indexer (Ponder): see indexer/README.md
+agent/           the agent that runs a mandate (TypeScript, viem, Claude): see agent/README.md
 docs/
   litepaper/           the litepaper's source and PDF build (the PDF is served by the app)
   DESIGN_PROBLEMS.md   every design problem (P1 to P30) and its solution, and how the design evolved
@@ -510,10 +527,11 @@ docs/
 - Track-record filters on orders, and order expiry
 - Manager reputation scoring (the raw history is on-chain; scoring belongs off-chain)
 - Signed-intent (EIP-712) rebalancing, swaps routed through other pools, native ETH pools
+- For agents: a passive-LP agent that posts orders, changing a mandate's limits after creation, and one mandate for many owners ([docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md#out-of-scope-for-the-hackathon))
 
 ---
 
-Every design decision, the alternatives we rejected and why, is in **[docs/DESIGN_PROBLEMS.md](docs/DESIGN_PROBLEMS.md)**.
+Every design decision, the alternatives we rejected and why, is in **[docs/DESIGN_PROBLEMS.md](docs/DESIGN_PROBLEMS.md)**, and for the agents feature in **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)**.
 
 ---
 

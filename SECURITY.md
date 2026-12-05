@@ -6,11 +6,12 @@ Syndicate Hook is a hackathon project that started at the Uniswap Hook Incubator
 
 What has been done:
 
-- 80 tests: unit, integration against the real deploy script, fuzz, invariant (seven invariants checked after every step of random action sequences), and forks of the official Uniswap v4 deployments.
+- 109 tests: unit, integration against the real deploy scripts, fuzz, invariant (seven invariants checked after every step of random action sequences), and forks of the official Uniswap v4 deployments.
 - A reviewed [Slither](https://github.com/crytic/slither) static-analysis run.
-- No admin keys: no owner, no pause, no upgrades. The deployer's only powers were two one-time wiring calls at deployment, both already used.
+- No admin keys in the core: no owner, no pause, no upgrades. The deployer's only powers were two one-time wiring calls at deployment, both already used.
+- Agent mandates (`SyndicateAgentMandate`) do have an owner and can be paused, but each one belongs to the person who created it and only controls that person's own capital. Its agent key is held to limits fixed at creation and can't move money out.
 
-The design's threat model and defences are in the [README](README.md#7-attacks-and-defences) and in [docs/DESIGN_PROBLEMS.md](docs/DESIGN_PROBLEMS.md).
+The design's threat model and defences are in the [README](README.md#7-attacks-and-defences), [docs/DESIGN_PROBLEMS.md](docs/DESIGN_PROBLEMS.md) and, for agents, [docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md).
 
 ## Reporting a vulnerability
 
@@ -22,8 +23,8 @@ Include what you found, the affected contract and function, how to reproduce it 
 
 ## Scope
 
-In scope: the contracts in [`contracts/src/`](contracts/src/) (`SyndicateHook`, `SyndicateRouter`, `SyndicateOrderBook` and their libraries).
+In scope: the contracts in [`contracts/src/`](contracts/src/) (`SyndicateHook`, `SyndicateRouter`, `SyndicateOrderBook`, `SyndicateAgentMandate`, `SyndicateAgentFactory` and their libraries). Of special interest: anything that lets a mandate's agent key act outside its limits or move funds anywhere but the owner.
 
-Also welcome, at lower priority: the app ([`frontend/`](frontend/)) and the indexer ([`indexer/`](indexer/)), for example anything that could make the app show a user wrong balances or send a transaction they didn't intend.
+Also welcome, at lower priority: the app ([`frontend/`](frontend/)), the indexer ([`indexer/`](indexer/)) and the agent ([`agent/`](agent/)), for example anything that could make the app show a user wrong balances or send a transaction they didn't intend.
 
 Out of scope: the demo tokens (`MockERC20`, freely mintable by design), Uniswap v4 itself, and the known limitations listed in the [README](README.md#12-scope-and-honest-limitations), such as multi-block price manipulation.

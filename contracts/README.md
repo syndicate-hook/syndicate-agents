@@ -11,6 +11,7 @@ Built with [Foundry](https://book.getfoundry.sh/) on [Uniswap v4](https://github
 - [Deployments](#deployments)
 - [Architecture](#architecture)
 - [Core contracts](#core-contracts)
+- [Agent contracts](#agent-contracts)
 - [Key mechanics](#key-mechanics)
 - [Operations and hook labels](#operations-and-hook-labels)
 - [Accounting in fixed point](#accounting-in-fixed-point)
@@ -71,6 +72,8 @@ flowchart LR
 | [`SyndicateRouter`](src/core/SyndicateRouter.sol) | Syndicates: shares, fees, rebalancing, exits, claims | ~22.0 KB |
 | [`SyndicateHook`](src/core/SyndicateHook.sol) | The referee: block-start snapshot, rules on every action, history | ~8.4 KB |
 | [`SyndicateOrderBook`](src/core/SyndicateOrderBook.sol) | The market: passive LPs' orders and filling them | ~5.2 KB |
+| [`SyndicateAgentMandate`](src/agent/SyndicateAgentMandate.sol) | Agent-managed Syndicates: a manager contract an agent runs within fixed limits ([below](#agent-contracts)) | ~10.2 KB |
+| [`SyndicateAgentFactory`](src/agent/SyndicateAgentFactory.sol) | Creates mandates and tells the app which managers are mandates | ~13.5 KB |
 
 Wiring (one-time, at deploy): `hook.setRouter(router)` and `router.setOrderBook(orderBook)`. Only the router's positions are Syndicate positions in the hook's eyes; only the order book can call the router's `openFor` / `joinFor`.
 
@@ -136,6 +139,38 @@ Other LPs and swappers use the pool normally; for them the hook only takes the s
 
 - [`SyndicateTypes`](src/libraries/SyndicateTypes.sol): the `Action` labels the router attaches to every PoolManager call (`OPEN`, `JOIN`, `SWAP`, `POKE`, `REBALANCE_REMOVE`, `REBALANCE_ADD`, `LEAVE`, `CLOSE_LEADER`, `CLOSE_AUTO_EXIT`), `ExitReason`, and the `hookData` encoding `abi.encode(Action, syndicateId, actor)`.
 - [`PriceMath`](src/libraries/PriceMath.sol): values token amounts at a `sqrtPriceX96`, rounding down once (Uniswap's `OracleLibrary` approach).
+
+---
+
+## Agent contracts
+
+Added during ETHGlobal Agentic Markets; design in [docs/AGENTS_DESIGN.md](../docs/AGENTS_DESIGN.md) (A1 to A9). The core contracts are unchanged: the router checks `s.leader == msg.sender`, so a contract can be a manager like anyone else.
+
+### `SyndicateAgentMandate`
+
+One owner, one agent key, limits fixed at creation. The mandate is the manager (`leader`) of every Syndicate it opens or fills.
+
+| Who | Can call | Held to |
+|---|---|---|
+| Owner or agent | `rebalance`, `fillOrder`, `collectFees`, `settleMany`, `claim` | The agent only: the limits below. The owner isn't limited. |
+| Owner only | `openSyndicate`, `setPublicTerms`, `leaderWithdraw`, `leaderClose`, `withdraw` (to the owner only), `setAgent`, `setPaused` | — |
+
+`Limits`, immutable after creation:
+
+| Field | Applies to | Checked |
+|---|---|---|
+| `minWidthTicks`, `maxWidthTicks` | Agent rebalances and fills | Range width in bounds (A3) |
+| `minRebalanceInterval`, `maxRebalancesPerDay` | Agent rebalances | Own cooldown per Syndicate, on top of the hook's; daily cap across all of them |
+| `maxOpenSyndicates` | Agent fills | Open Syndicates below the cap |
+| `minOrderCutBps`, `skinBps`, `maxCapitalPerFill` | Agent fills | Order pays at least this fee, asks for no more skin than this, and the capital put in (at the hook's block-start price) is under the cap (A4) |
+| `publicTerms` | Agent fills | The public terms the new Syndicate gets |
+| Allowed pools | Agent fills | The order's pool is on the list given at creation |
+
+Every agent action also needs a non-zero `minLiquidity`. Every operator action takes a `note` (at most 280 bytes) and emits `MandateAction(syndicateId, action, caller, note)`. Approvals are exact and reset to zero after each call. There is no generic `execute`: the agent can't call anything else, and nothing it can call pays out to anyone but the router, order book or owner.
+
+### `SyndicateAgentFactory`
+
+`createMandate(agent, limits, allowedPools)` deploys a mandate with the caller as owner and emits `MandateCreated`. `isMandate(address)` is how the app and indexer tell an agent-managed Syndicate (its leader is a mandate) from a person's.
 
 ---
 
@@ -228,6 +263,9 @@ Each follower stores a `debt` equal to $\lfloor s_i \cdot \texttt{accGrossX128} 
 | [`DeploySyndicate.s.sol`](script/DeploySyndicate.s.sol) | Mines a CREATE2 salt whose address encodes the hook's permissions and deploys the hook by calling the deterministic CREATE2 deployer (`0x4e59…956C`) explicitly (so the address is the mined one on every chain; `new X{salt}` isn't routed through it reliably when broadcasting). Then deploys the router and order book, wires them, and creates a demo mWETH/mUSDC pool at $2,500 (0.3% fee) seeded with ~10,000 mWETH + 25M mUSDC. `run()` returns every address. |
 | [`DemoPools.s.sol`](script/DemoPools.s.sol) | Adds five more pools that use the Syndicate hook (mWETH/mUSDC 0.05%, mWBTC/mUSDC 0.3%, mUNI/mWETH 0.3%, mLINK/mUSDC 0.3%, mARB/mUSDC 1%) and gives every demo pool six layered positions from ±1% to ±40% around its price, so depth peaks at the price and tapers outwards like a real pool. Run once after `DeploySyndicate`. |
 | [`SeedDemo.s.sol`](script/SeedDemo.s.sol) | Anvil only. Fills a fresh deployment with a believable market: managers with open Syndicates, followers, a closed Syndicate (track record), passive LP orders (one filled, one open) and trading volume. Actors are Anvil's default accounts, derived from its public test mnemonic. |
+| [`DeployAgents.s.sol`](script/DeployAgents.s.sol) | Deploys `SyndicateAgentFactory` next to an existing router and order book (`ROUTER`, `ORDER_BOOK`; default to the fresh-Anvil addresses) and checks they're wired to each other. On Anvil it also deploys Uniswap's `StateView` and `V4Quoter` for the agent; on testnets the agent uses the official ones from `config/uniswap-v4.json`. |
+| [`SeedAgents.s.sol`](script/SeedAgents.s.sol) | Anvil only. Creates and funds a mandate with an agent key, opens an agent-managed Syndicate with a follower, and posts two orders: one that fits the mandate's limits and one whose fee is too low. Prints the mandate and the agent's (public, Anvil) key. Run after `SeedDemo`. |
+| [`MovePrice.s.sol`](script/MovePrice.s.sol) | Anvil only. One large trade that moves the demo pool's price (`UP`, `USD`), so the agent has a range to rebalance. |
 | [`mocks/MockERC20.sol`](script/mocks/MockERC20.sol) | Freely mintable demo token with configurable decimals (testnet faucet). |
 | [`config/uniswap-v4.json`](script/config/uniswap-v4.json) | Official Uniswap v4 addresses per chain, verified on-chain. |
 
@@ -235,6 +273,9 @@ Each follower stores a `debt` equal to $\lfloor s_i \cdot \texttt{accGrossX128} 
 # Local
 anvil
 forge script script/DeploySyndicate.s.sol --rpc-url http://127.0.0.1:8545 --private-key <anvil-key> --broadcast
+forge script script/SeedDemo.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+forge script script/DeployAgents.s.sol --rpc-url http://127.0.0.1:8545 --private-key <anvil-key> --broadcast
+forge script script/SeedAgents.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 
 # Testnets
 forge script script/DeploySyndicate.s.sol --rpc-url unichain_sepolia \
@@ -249,16 +290,16 @@ forge script script/DeploySyndicate.s.sol --rpc-url base_sepolia \
 
 ## Tests
 
-80 tests, organised by kind:
+109 tests, organised by kind:
 
 | Folder | Tests | What |
 |---|---|---|
-| `unit/` | 51 | Each contract in isolation (fast fixture, hook placed with `deployCodeTo`): router (29), order book (12), hook (10) |
-| `integration/` | 11 | The real deploy script on Anvil: wiring and permissions (5), full lifecycles on both market paths (2), `HelperConfig` per chain (4) |
-| `fuzz/` | 11 | Stateless properties over 1,000+ inputs each: fees, shares, skin, order fills (6), `PriceMath` (5) |
+| `unit/` | 74 | Each contract in isolation (fast fixture, hook placed with `deployCodeTo`): router (29), order book (12), hook (10), agent mandate and factory (23) |
+| `integration/` | 15 | The real deploy scripts on Anvil: wiring and permissions (5), full lifecycles on both market paths (2), `HelperConfig` per chain (4), `DeployAgents` (4: wiring check, a mandate running a Syndicate, Uniswap's StateView and V4Quoter reading the hooked pool) |
+| `fuzz/` | 13 | Stateless properties over 1,000+ inputs each: fees, shares, skin, order fills (6), `PriceMath` (5), mandate range width and capital per fill (2) |
 | `invariant/` | 7 properties | Stateful campaign over random sequences of every action (see below) |
 | `fork/` | 6 | Deploys with the real script against the official PoolManagers on Unichain Sepolia and Base Sepolia and runs both market paths; skipped without RPC URLs |
-| `utils/` | — | Fixtures: `UnitBase` (isolated), `ScriptDeployedBase` (real deploy), `DealFlow` (shared scenarios) |
+| `utils/` | — | Fixtures: `UnitBase` (isolated), `AgentBase` (a mandate on top of it), `ScriptDeployedBase` (real deploy), `DealFlow` (shared scenarios) |
 
 ```bash
 forge test                                        # everything (forks if RPC URLs are set in .env)
@@ -294,6 +335,7 @@ Each campaign: 64 sequences × 50 actions, `fail_on_revert = true` (the handler 
 - An order fill succeeds exactly when it meets every term (manager amount, skin).
 - The manager's withdrawal auto-exits everyone exactly when it would break his skin; no join can push him below it.
 - Price conversions never round in the holder's favour, and lose at most one unit.
+- The agent's range width is accepted exactly when it's within the mandate's bounds, and its capital per fill exactly when it's under the cap.
 
 ---
 

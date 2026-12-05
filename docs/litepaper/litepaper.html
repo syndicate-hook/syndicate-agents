@@ -325,7 +325,7 @@
   </table>
 
   <h3>6.3 Verification</h3>
-  <p><strong>80 tests</strong> pass: unit, integration against the real deploy script, fuzz, invariant, and live forks of the official Uniswap v4 deployments on Unichain Sepolia and Base Sepolia. Seven invariants are checked after every step of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; followers join and leave; passive LPs post, edit and cancel orders; traders swap; time passes):</p>
+  <p><strong>109 tests</strong> pass: unit, integration against the real deploy script, fuzz, invariant, and live forks of the official Uniswap v4 deployments on Unichain Sepolia and Base Sepolia. Seven invariants are checked after every step of random sequences of every action (managers open, top up, change terms, rebalance, withdraw, close and fill orders; followers join and leave; passive LPs post, edit and cancel orders; traders swap; time passes):</p>
   <table>
     <tr><td style="width:4%" class="kanit">1</td><td><strong>Router solvency</strong>: the router can always pay every balance, fee and payout it owes.</td><td style="width:4%" class="kanit">5</td><td><strong>Shares add up</strong>: followers' shares sum exactly to the total minus the manager's.</td></tr>
     <tr><td class="kanit">2</td><td><strong>Order book solvency</strong>: every open order's escrow is held in full.</td><td class="kanit">6</td><td><strong>Router and hook agree</strong>: the public track record matches the books.</td></tr>

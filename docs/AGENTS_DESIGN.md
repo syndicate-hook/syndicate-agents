@@ -103,7 +103,7 @@ Each mandate gets its own contract (not one shared contract holding many mandate
 
 **Solution:** Every rebalance, collection, settlement, claim and fill takes a short `note` (at most 280 bytes) that the mandate emits in `MandateAction(syndicateId, action, caller, note)`; `caller` tells the agent's actions from the owner's, e.g. _"Price left the range at tick 1,240; recentred to ±600 ticks; 3rd rebalance today."_ The indexer stores these events, and the frontend shows them as an activity feed on the Syndicate's page. The reasons are on-chain, in the same transaction as the action.
 
-### 🟡 A8: How the agent decides (off-chain)
+### ✅ A8: How the agent decides (off-chain)
 
 **Problem:** An LLM shouldn't write calldata, and the demo has to work without an API key.
 
@@ -111,9 +111,11 @@ Each mandate gets its own contract (not one shared contract holding many mandate
 
 1. **Observe:** pool price and tick (Uniswap v4 StateView), each Syndicate's range, liquidity and pending fees (router views), open orders (indexer), and the mandate's limits and today's count.
 2. **Propose:** deterministic rules produce **candidate actions** that already pass the mandate's limits: "rebalance to range X", "collect fees" (only above a minimum value, so nobody pays gas to collect dust), "fill order N with range Y".
-3. **Price it:** for each rebalance candidate, quote the swap to the new range's token mix with Uniswap v4's **V4Quoter**. A rebalance whose swap costs more than the fees the position would earn back is dropped, and the cost goes into the note.
-4. **Decide:** Claude picks among the candidates (or "do nothing") and writes the note, using tool calls. With no API key, a rules-only fallback picks the top candidate and writes a template note.
-5. **Act:** simulate the transaction, then send it through the mandate.
+3. **Price it:** for each rebalance candidate, quote the swap to the new range's token mix with Uniswap v4's **V4Quoter**. A rebalance whose swap costs more than a set budget (1% of the position by default) is dropped, and the cost goes into the note.
+4. **Decide:** Claude picks among the candidates (or "do nothing") and writes the note, as structured output (`{choice, note}`), checked against the candidate list. With no Claude credentials, or on a refusal or an API error, a rules-only fallback picks the top candidate and writes a template note.
+5. **Act:** simulate the transaction as the next block, then send it through the mandate. (Simulating on the last mined block can fail the hook's price check, P13, when that block held a big trade: the hook compares with the price at the start of the block.)
+
+Built in [`agent/`](../agent/README.md) (2026-12-05) and run end to end on Anvil: the agent filled two orders, declined one below its minimum fee, recentred three Syndicates after the price left their ranges (swap costs of 0.16–0.17% quoted by V4Quoter), and collected and claimed fees.
 
 The model only chooses among valid options. The contract checks the limits again either way.
 
@@ -134,7 +136,7 @@ Contracts live in `contracts/src/agent/`; the core contracts are in `contracts/s
 
 ## Off-chain (new)
 
-- **`agent/`**: the observe → propose → decide → act loop (A8). Uses Claude when a key is set, rules only when it isn't.
+- **`agent/`**: the observe → propose → decide → act loop (A8). Uses Claude when it has credentials (an `ant auth login` sign-in or `ANTHROPIC_API_KEY`), rules only when it doesn't.
 - **Indexer**: `MandateCreated` and `AgentAction`.
 - **Frontend**: an "Agent-managed" badge, the mandate's limits on the Syndicate page, and the agent activity feed. Creating a mandate in the app is a stretch goal; the demo creates one with a script.
 

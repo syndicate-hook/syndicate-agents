@@ -2,7 +2,7 @@
 
 ### Copy-LP on Uniswap v4, where the manager's own money is in the same position as yours.
 
-**[Live app](https://syndicate-agents.vercel.app)** · **[Litepaper (PDF)](https://syndicate-agents.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)**
+**[Live app](https://syndicate-agents.vercel.app)** · **[Litepaper (PDF)](https://syndicate-agents.vercel.app/syndicate-hook-litepaper.pdf)** · **[Deployed contracts](#deployments)** · **[Where Uniswap is used](#where-uniswap-is-used)** · **[Feedback for Uniswap](FEEDBACK.md)** · **[How AI was used](ATTRIBUTION.md)**
 
 *Syndicate Hook started at the Uniswap Hook Incubator (UHI-11). This fork adds agent-managed Syndicates, built during ETHGlobal Agentic Markets.*
 
@@ -62,13 +62,13 @@ Demo agent mandates, hired to Syndicate's agent:
 
 Syndicate Hook already let a person manage a Syndicate. This fork lets an **AI agent** manage one, without giving the agent the money.
 
-- **`SyndicateAgentMandate`** ([`contracts/src/agent/`](contracts/src/agent/)) is a contract that is the manager of its Syndicates. Its owner funds it and sets **limits that can never change**: range width, how often and how many times a day it may rebalance, which pools, the lowest fee it will accept on an order, the most skin it will promise, and the most capital per order. The agent's key can only rebalance, collect, settle, claim and fill orders, each within those limits. **Only the owner can take money out, and only to themselves.**
+- **`SyndicateAgentMandate`** ([`contracts/src/agent/`](contracts/src/agent/)) is a contract that is the manager of its Syndicates. Its owner funds it, **switches on what the agent may do** (rebalance, fill orders, or both; collecting fees is always on) and sets **limits that can never change**: range width, how often and how many times a day it may rebalance, which pools, the lowest fee it will accept on an order, the most skin it will promise, and the most capital per order. The agent's key can only rebalance, collect, settle, claim and fill orders, each within those limits. **Only the owner can take money out, and only to themselves.**
 - **Every action carries a note** saying why (at most 280 bytes), stored on-chain in a `MandateAction` event, so followers can read the agent's reasoning next to what it did.
 - **The agent** ([`agent/`](agent/README.md)) runs observe → propose → decide → act. It reads positions and uncollected fees through Uniswap v4's **StateView**, prices every rebalance's swap with Uniswap v4's **V4Quoter**, and drops any over its cost budget. Rules propose only actions the limits allow, a **decider** picks one and writes the note, and the mandate checks every limit again on-chain. The default decider is rules-based and needs nothing but an RPC; an optional **Claude** decider (`DECIDER=claude`, needs Claude API credits) picks by judgement and writes its own notes. Which one runs changes the choice, never the limits.
 - **Hire Syndicate's agent:** on **Your agents** (`/desk/agent`) a manager sets the limits, funds a mandate and hires Syndicate's agent service: nothing to install, no key to handle. Each mandate holds a **gas budget** and pays the agent back for its own transactions, capped, so one service runs many managers and each pays only for theirs.
 - **One agent serves both sides of the market:** it manages its own Syndicates and fills passive LPs' orders whose terms fit its limits, declining the rest with the reason.
 
-Nothing in the core changed: the router already accepted a contract as a manager, so the hook, router and order book are the same contracts that are deployed above. Design and decisions: **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)** (A1 to A9).
+Nothing in the core changed: the router already accepted a contract as a manager, so the hook, router and order book are the same contracts that are deployed above. Design and decisions: **[docs/AGENTS_DESIGN.md](docs/AGENTS_DESIGN.md)** (A1 to A10).
 
 | | Before this fork | Added in this fork |
 |---|---|---|
@@ -76,6 +76,51 @@ Nothing in the core changed: the router already accepted a contract as a manager
 | Scripts | `DeploySyndicate`, `DemoPools`, `SeedDemo` | `DeployAgents`, `SeedAgents`, `CreateMandate`, `MovePrice` |
 | Tests | 80 | 39 more: mandate unit (33), fuzz (2), deploy integration (4) |
 | Off-chain | App, indexer | The agent ([`agent/`](agent/README.md)) |
+
+## Where Uniswap is used
+
+Syndicate Hook is built on **Uniswap v4**: every Syndicate is one liquidity position in a v4 pool, managed through the `PoolManager`, with a v4 hook enforcing the rules. Exact places, by layer (line links are to this repository):
+
+**The hook** (`SyndicateHook`, on OpenZeppelin's `BaseHook` from `uniswap-hooks`)
+
+| What | Where |
+|---|---|
+| Hook permissions: before/after add and remove liquidity, before swap | [`SyndicateHook.sol#L503`](contracts/src/core/SyndicateHook.sol#L503) |
+| `beforeSwap`: takes the pool's block-start price snapshot | [`SyndicateHook.sol#L217`](contracts/src/core/SyndicateHook.sol#L217) |
+| `beforeAddLiquidity`: Syndicate rules on every add, reading the pool with `StateLibrary.getSlot0` | [`SyndicateHook.sol#L228`](contracts/src/core/SyndicateHook.sol#L228), [`SyndicateHook.sol#L243`](contracts/src/core/SyndicateHook.sol#L243) |
+| `afterAddLiquidity`, `beforeRemoveLiquidity`, `afterRemoveLiquidity`: action checks and the on-chain history | [`SyndicateHook.sol#L268`](contracts/src/core/SyndicateHook.sol#L268), [`SyndicateHook.sol#L310`](contracts/src/core/SyndicateHook.sol#L310), [`SyndicateHook.sol#L330`](contracts/src/core/SyndicateHook.sol#L330) |
+| Block-start price snapshot and the price-deviation cap (manipulation guard) | [`SyndicateHook.sol#L358`](contracts/src/core/SyndicateHook.sol#L358), [`SyndicateHook.sol#L418`](contracts/src/core/SyndicateHook.sol#L418) |
+| `snapshotPrice`: the snapshot other contracts value tokens at | [`SyndicateHook.sol#L206`](contracts/src/core/SyndicateHook.sol#L206) |
+| Hook deployed at a mined CREATE2 address whose low bits encode its permissions | [`DeploySyndicate.s.sol#L145`](contracts/script/DeploySyndicate.s.sol#L145) |
+
+**The router** (`SyndicateRouter`, an `IUnlockCallback` on v4 flash accounting)
+
+| What | Where |
+|---|---|
+| Every Syndicate action runs inside `PoolManager.unlock` | [`SyndicateRouter.sol#L416`](contracts/src/core/SyndicateRouter.sol#L416) (rebalance), [`SyndicateRouter.sol#L619`](contracts/src/core/SyndicateRouter.sol#L619) (open), [`SyndicateRouter.sol#L669`](contracts/src/core/SyndicateRouter.sol#L669) (join), [`SyndicateRouter.sol#L714`](contracts/src/core/SyndicateRouter.sol#L714) (leave), [`SyndicateRouter.sol#L723`](contracts/src/core/SyndicateRouter.sol#L723) (close) |
+| `unlockCallback`: dispatches the action | [`SyndicateRouter.sol#L536`](contracts/src/core/SyndicateRouter.sol#L536) |
+| `modifyLiquidity` to remove liquidity and split fees | [`SyndicateRouter.sol#L778`](contracts/src/core/SyndicateRouter.sol#L778) |
+| Swap to the range's token mix (`PoolManager.swap`), size from v4-periphery's `LiquidityAmounts`, then add liquidity | [`SyndicateRouter.sol#L800`](contracts/src/core/SyndicateRouter.sol#L800), [`SyndicateRouter.sol#L811`](contracts/src/core/SyndicateRouter.sol#L811), [`SyndicateRouter.sol#L816`](contracts/src/core/SyndicateRouter.sol#L816), [`SyndicateRouter.sol#L837`](contracts/src/core/SyndicateRouter.sol#L837) |
+| Settling deltas with `settle` and `take` | [`SyndicateRouter.sol#L920`](contracts/src/core/SyndicateRouter.sol#L920) |
+
+**New in this fork: agents** (contracts, agent service, scripts)
+
+| What | Where |
+|---|---|
+| The mandate values an order fill at the hook's v4 block-start price (`sqrtPriceX96`) | [`SyndicateAgentMandate.sol#L535`](contracts/src/agent/SyndicateAgentMandate.sol#L535), [`PriceMath.sol#L41`](contracts/src/libraries/PriceMath.sol#L41) |
+| The agent reads pool price, positions and uncollected fees with v4-periphery's **StateView** (`getSlot0`, `getPositionInfo`, `getFeeGrowthInside`) | [`observe.ts#L130`](agent/src/observe.ts#L130), [`observe.ts#L153`](agent/src/observe.ts#L153), [`observe.ts#L159`](agent/src/observe.ts#L159) |
+| The agent prices every rebalance's swap with v4-periphery's **V4Quoter** (`quoteExactInputSingle`) and skips rebalances that cost too much | [`propose.ts#L152`](agent/src/propose.ts#L152), [`propose.ts#L170`](agent/src/propose.ts#L170) |
+| Official StateView and V4Quoter per chain, and deploying both from v4-periphery on Anvil (no official ones there) | [`uniswap-v4.json`](contracts/script/config/uniswap-v4.json), [`DeployAgents.s.sol#L108`](contracts/script/DeployAgents.s.sol#L108) |
+| `MovePrice` swaps through Uniswap's `PoolSwapTest` to move a pool's price (demo and fork tests) | [`MovePrice.s.sol#L62`](contracts/script/MovePrice.s.sol#L62) |
+
+**The app**
+
+| What | Where |
+|---|---|
+| Pool price, liquidity and depth chart from **StateView** (`getSlot0`, `getLiquidity`, `getTickLiquidity`) | [`use-pool-reader.ts#L14`](frontend/src/hooks/use-pool-reader.ts#L14) |
+| Decodes v4's `WrappedError` to show the hook's own revert reason | [`errors.ts#L45`](frontend/src/lib/errors.ts#L45) |
+
+Deployed against the official v4 `PoolManager` on Unichain Sepolia and Base Sepolia (addresses in [`uniswap-v4.json`](contracts/script/config/uniswap-v4.json)); the fork tests in [`contracts/test/fork/`](contracts/test/fork/) run against those deployments. Our experience building on Uniswap, good and bad: **[FEEDBACK.md](FEEDBACK.md)**.
 
 ---
 
@@ -547,4 +592,4 @@ Every design decision, the alternatives we rejected and why, is in **[docs/DESIG
 
 ## License
 
-[MIT](LICENSE). Dependencies keep their own licenses (Uniswap v4-core and v4-periphery, OpenZeppelin and forge-std are MIT or Apache-2.0), and the Kanit and Lexend fonts in `frontend/fonts/` are under the SIL Open Font License (see their `LICENSE` files).
+[MIT](LICENSE). Dependencies keep their own licenses (the Uniswap v4 libraries, interfaces and lenses we use are MIT, v4-core's `PoolManager` is BUSL-1.1 and only deployed locally for tests; OpenZeppelin and forge-std are MIT or Apache-2.0; see [ATTRIBUTION.md](ATTRIBUTION.md)), and the Kanit and Lexend fonts in `frontend/fonts/` are under the SIL Open Font License (see their `LICENSE` files).

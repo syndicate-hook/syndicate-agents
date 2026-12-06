@@ -1,0 +1,17 @@
+# Local working files used while building, not part of the project
+.agents/
+.claude/
+reference/
+FUTURE_IMPROVEMENTS.md
+skills-lock.json
+contracts/anvil-state.json
+Demo-prep/
+
+# Secrets: every env file except the documented examples, anywhere in the repo
+.env
+.env.*
+!.env.example
+
+# OS clutter
+.DS_Store
+Thumbs.db

@@ -28,6 +28,7 @@ import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolSwapTest} from "@uniswap/v4-core/src/test/PoolSwapTest.sol";
@@ -41,10 +42,10 @@ error MovePrice__AnvilOnly(uint256 chainId);
  * @title MovePrice
  * @notice Moves the demo pool's price with one large trade, so the agent has something to react to: a Syndicate
  * whose range the price leaves earns no fees until it is rebalanced.
- * @dev Anvil only:
+ * @dev On Anvil:
  *   UP=true USD=8000000 forge script script/MovePrice.s.sol --rpc-url anvil --broadcast
- * On a local fork of a testnet (which keeps the testnet's chain id), set ALLOW_FORK=true and pass that chain's
- * HOOK, SWAP_ROUTER (Uniswap's PoolSwapTest), WETH and USDC.
+ * On a testnet or a fork of one, set ALLOW_FORK=true, pass that chain's HOOK, SWAP_ROUTER (Uniswap's
+ * PoolSwapTest), WETH and USDC, and send it from your own wallet with --account and --sender.
  * UP=true buys mWETH (price up), UP=false sells it. USD is the trade size in dollars (default $8M, enough to push
  * the price out of a ±10% range on the seeded pool). Addresses default to the fresh-Anvil deployment (HOOK,
  * SWAP_ROUTER, WETH, USDC).
@@ -81,10 +82,19 @@ contract MovePrice is Script {
         uint256 amountIn = payUsdc ? usd * 1e6 : usd * 1e18 / ETH_PRICE_USDC;
         bool zeroForOne = payUsdc ? !wethIs0 : wethIs0;
 
-        uint256 trader = vm.deriveKey(ANVIL_MNEMONIC, 0);
-        vm.startBroadcast(trader);
+        // Anvil trades from its first test key. Anywhere else (a fork or a real testnet) the trade is sent by the
+        // --account/--sender wallet: Anvil's public keys are not safe to use on real chains.
+        address trader;
+        if (block.chainid == ANVIL_CHAIN_ID) {
+            uint256 anvilKey = vm.deriveKey(ANVIL_MNEMONIC, 0);
+            trader = vm.addr(anvilKey);
+            vm.startBroadcast(anvilKey);
+        } else {
+            vm.startBroadcast();
+            trader = msg.sender;
+        }
         MockERC20 tokenIn = payUsdc ? usdc : weth;
-        tokenIn.mint(vm.addr(trader), amountIn);
+        tokenIn.mint(trader, amountIn);
         tokenIn.approve(address(swapRouter), amountIn);
         swapRouter.swap(
             key,
@@ -100,5 +110,7 @@ contract MovePrice is Script {
 
         console2.log("Moved the price", up ? "up" : "down");
         console2.log("Tick before (block start):", before);
+        (, int24 afterTick,,) = StateLibrary.getSlot0(hook.poolManager(), key.toId());
+        console2.log("Tick after:", afterTick);
     }
 }
